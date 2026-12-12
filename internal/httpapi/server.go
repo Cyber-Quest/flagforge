@@ -1,19 +1,20 @@
 // Package httpapi expõe o serviço de flags por HTTP.
 //
 // O contrato do FLAG-7 é: escrita validada com mensagem útil e conflito de
-// versão explícito (409). O servidor é montado sobre `Handle`, uma função pura
-// (método, path, body) -> (status, body), para que os testes de contrato não
-// precisem de porta, goroutine ou sleep.
+// versão explícito (409). O FLAG-8 protege a superfície: toda rota, exceto
+// health e schema público, exige API key comparada em tempo constante.
 package httpapi
 
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/engine"
 )
 
@@ -39,9 +40,10 @@ type Repo interface {
 	Put(project string, r Record) error
 }
 
-// Server resolve as rotas sobre um Repo.
+// Server resolve as rotas sobre um Repo e, quando configurado, exige API key.
 type Server struct {
 	repo Repo
+	auth *auth.Keyring
 	mu   sync.Mutex
 }
 
@@ -49,7 +51,61 @@ func NewServer(repo Repo) *Server {
 	return &Server{repo: repo}
 }
 
+// WithAuth liga a autenticação. Sem ele o servidor fica aberto — usado apenas
+// pelos testes de contrato que não exercitam auth.
+func (s *Server) WithAuth(kr *auth.Keyring) *Server {
+	s.auth = kr
+	return s
+}
+
 var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,62}$`)
+
+// publicPath diz quais rotas dispensam chave.
+func publicPath(path string) bool {
+	p := strings.TrimSuffix(path, "/")
+	return p == "/healthz" || p == "/v1/schema"
+}
+
+// scopeFor mapeia método/rota no escopo exigido.
+func scopeFor(method, path string) string {
+	if method == "GET" {
+		return "read"
+	}
+	return "write"
+}
+
+// HandleAuth é a porta única do servidor autenticado: (método, path, Authorization, body).
+func (s *Server) HandleAuth(method, path, authorization, body string) (int, string) {
+	if s.auth != nil && !publicPath(path) {
+		key, err := s.auth.Authenticate(authorization)
+		if err != nil {
+			return 401, errorJSON(err.Error())
+		}
+		if scope := scopeFor(method, path); !key.Allows(scope) {
+			return 403, errorJSON(fmt.Sprintf("escopo %q não autorizado para esta chave", scope))
+		}
+	}
+	return s.Handle(method, path, body)
+}
+
+// Handler devolve o http.Handler do servidor real.
+func (s *Server) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b strings.Builder
+		buf := make([]byte, 4096)
+		for {
+			n, err := r.Body.Read(buf)
+			b.Write(buf[:n])
+			if err != nil {
+				break
+			}
+		}
+		status, resp := s.HandleAuth(r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b.String())
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		fmt.Fprint(w, resp)
+	})
+}
 
 // Handle é a porta única de entrada: o servidor HTTP real e os testes usam a mesma.
 func (s *Server) Handle(method, path, body string) (int, string) {
@@ -59,9 +115,11 @@ func (s *Server) Handle(method, path, body string) (int, string) {
 	parts := splitPath(path)
 	// /v1/projects/{project}/flags[/{key}[/variation]]
 	if len(parts) < 4 || parts[0] != "v1" || parts[1] != "projects" || parts[3] != "flags" {
-		// /healthz e rotas desconhecidas
 		if len(parts) == 1 && parts[0] == "healthz" {
 			return 200, `{"status":"ok"}`
+		}
+		if len(parts) == 2 && parts[0] == "v1" && parts[1] == "schema" {
+			return 200, SchemaJSON
 		}
 		return 404, errorJSON("rota inexistente")
 	}
@@ -86,6 +144,9 @@ func (s *Server) Handle(method, path, body string) (int, string) {
 	}
 	return 405, errorJSON("método não permitido")
 }
+
+// SchemaJSON descreve o contrato público (o OpenAPI completo entra no FLAG-11).
+const SchemaJSON = `{"version":"v1","auth":"Bearer <API key>","kinds":["bool","string","number"]}`
 
 func splitPath(path string) []string {
 	if i := strings.IndexByte(path, '?'); i >= 0 {
@@ -160,12 +221,12 @@ func (s *Server) create(project, body string) (int, string) {
 		Kind:    in.Kind,
 		Version: 1,
 	}
-	if in.Default != nil {
-		if v, err := decodeVariant(in.Default, kind); err != nil {
+	if in.Default != nil && string(in.Default) != "null" {
+		v, err := decodeVariant(in.Default, kind)
+		if err != nil {
 			return 422, validationJSON(map[string]string{"default": err.Error()})
-		} else {
-			rec.Default = v
 		}
+		rec.Default = v
 	}
 	for i, raw := range in.Variations {
 		v, err := decodeVariant(raw, kind)
@@ -179,7 +240,7 @@ func (s *Server) create(project, body string) (int, string) {
 			return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] match vazio casa todos os contextos", i)})
 		}
 		sv := engine.Variant{}
-		if len(seg.Value) > 0 {
+		if len(seg.Value) > 0 && string(seg.Value) != "null" {
 			v, err := decodeVariant(seg.Value, kind)
 			if err != nil {
 				return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] %s", i, err.Error())})
@@ -231,7 +292,7 @@ func (s *Server) patch(project, key, body string) (int, string) {
 		rec.Enabled = *in.Enabled
 	}
 	kind, _ := parseKind(rec.Kind)
-	if in.Default != nil {
+	if len(in.Default) > 0 && string(in.Default) != "null" {
 		v, err := decodeVariant(in.Default, kind)
 		if err != nil {
 			return 422, validationJSON(map[string]string{"default": err.Error()})
@@ -255,7 +316,7 @@ func (s *Server) patch(project, key, body string) (int, string) {
 				return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] match vazio casa todos os contextos", i)})
 			}
 			sv := engine.Variant{}
-			if len(seg.Value) > 0 {
+			if len(seg.Value) > 0 && string(seg.Value) != "null" {
 				v, err := decodeVariant(seg.Value, kind)
 				if err != nil {
 					return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] %s", i, err.Error())})

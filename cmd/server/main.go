@@ -1,11 +1,17 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
+	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/httpapi"
 )
 
@@ -15,37 +21,36 @@ func main() {
 		addr = "8080"
 	}
 
-	// Repositório em memória até o FLAG-13 (Postgres) implementar o mesmo Repo.
-	srv := httpapi.NewServer(httpapi.NewMemRepo())
+	kr, err := auth.ParseKeyring(os.Getenv("FLAGFORGE_API_KEYS"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "flagforge: FLAGFORGE_API_KEYS: %v\n", err)
+		os.Exit(1)
+	}
+	if len(kr.Labels()) == 0 {
+		fmt.Fprintln(os.Stderr, "flagforge: defina FLAGFORGE_API_KEYS (ex.: admin:*:uma-chave-longa)")
+		os.Exit(1)
+	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"status":"ok"}`)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		body := make([]byte, 0, 4096)
-		buf := make([]byte, 4096)
-		for {
-			n, err := r.Body.Read(buf)
-			body = append(body, buf[:n]...)
-			if err != nil {
-				break
-			}
-		}
-		status, resp := srv.Handle(r.Method, r.URL.RequestURI(), string(body))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		fmt.Fprint(w, resp)
-	})
+	// Repositório em memória até o FLAG-13 (Postgres) implementar o mesmo Repo.
+	srv := httpapi.NewServer(httpapi.NewMemRepo()).WithAuth(kr)
 
 	server := &http.Server{
 		Addr:              ":" + addr,
-		Handler:           mux,
+		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		fmt.Fprintf(os.Stderr, "flagforge: %v\n", err)
-		os.Exit(1)
-	}
+
+	go func() {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("flagforge: %v", err)
+			os.Exit(1)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = server.Shutdown(ctx)
 }
