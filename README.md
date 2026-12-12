@@ -5,13 +5,28 @@ não uma suposição.
 
 ## Estado
 
-Esqueleto. O avaliador (`internal/engine`) ainda não tem contrato fechado — os cards da
-fase E1 (avaliação confiável) definem a semântica antes de qualquer código de produção.
+Fase E1 (avaliação confiável) concluída: semântica de borda, variações tipadas e
+regras por segmento, todas cobertas por teste de tabela. O avaliador é puro — sem
+I/O no caminho quente.
+
+## Desempenho da avaliação
+
+Medido com `go test -bench=. -benchmem -count=3 ./internal/engine` (Linux/amd64,
+container `golang:1.27`, Intel i3-9350KF):
+
+| Benchmark | Tempo por avaliação | Bytes/op | Alocações |
+|---|---|---|---|
+| `BenchmarkEvaluate` (flag sem segmentos, rollout 50%) | **31,1 ns/op** | 0 B | **0** |
+| `BenchmarkEvaluateWithSegments` (2 regras de segmento) | **119,6 ns/op** | 0 B | **0** |
+
+`TestEvaluateZeroAlloc` trava o orçamento: qualquer alocação no caminho quente
+reprova a suíte.
 
 ## Uso
 
 ```bash
 go test ./...
+go test -bench=. -benchmem ./internal/engine
 go run ./cmd/server       # GET /healthz em :8080 (ou $PORT)
 ```
 
