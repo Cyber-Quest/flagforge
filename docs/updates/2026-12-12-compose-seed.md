@@ -1,9 +1,10 @@
-# Atualização — docker compose com Postgres e seed
+﻿# Atualização — docker compose com Postgres e seed
 
 - **Card:** FLAG-15 — E3.3 — docker compose com Postgres e seed
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-15-compose-seed`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/12
+- **Merge:** fb34ac5 (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto

@@ -26,4 +26,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [OpenAPI 3.1 validado no CI](2026-12-12-openapi.md) | FLAG-11 | — |
 | 2026-12-12 | [Repositório Postgres](2026-12-12-repositorio-postgres.md) | FLAG-13 | [#10](https://github.com/Cyber-Quest/flagforge/pull/10) |
 | 2026-12-12 | [Cache local e revision](2026-12-12-cache-revision.md) | FLAG-14 | [#11](https://github.com/Cyber-Quest/flagforge/pull/11) |
-| 2026-12-12 | [Compose com Postgres e seed](2026-12-12-compose-seed.md) | FLAG-15 | — |
+| 2026-12-12 | [Compose com Postgres e seed](2026-12-12-compose-seed.md) | FLAG-15 | [#12](https://github.com/Cyber-Quest/flagforge/pull/12) |
