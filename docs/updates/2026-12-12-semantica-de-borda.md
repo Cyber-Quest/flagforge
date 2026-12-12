@@ -4,6 +4,7 @@
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-2-semantica-de-borda`
 - **PR:** https://github.com/Cyber-Quest/flagforge/pull/1
+- **Merge:** d494963 (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
@@ -99,6 +100,11 @@ flowchart TD
 - Ambiente: o Smart App Control desta máquina bloqueia qualquer `.exe` Go no Windows;
   o ciclo roda em container `golang:1.27` (Linux/amd64). Números de benchmark deste
   projeto são **Linux**, não Windows.
+
+## Merge
+
+- Squash merge em `main`: `d494963` — `[FLAG-2] Semantica de borda da avaliacao (#1)`.
+- CI do PR: run 49011624578, verde (34s).
 
 ## Próximos passos
 
