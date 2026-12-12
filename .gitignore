@@ -1,0 +1,13 @@
+# binários
+/bin/
+/flagforge
+/flagforge.exe
+
+# cobertura e artefatos de benchmark
+*.out
+*.test
+coverage.html
+
+# ambiente local
+.env
+.env.local

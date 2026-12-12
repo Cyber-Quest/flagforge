@@ -1,0 +1,18 @@
+# Updates
+
+Uma doc por atualização relevante. Serve para manter contexto entre sessões: quem
+retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais números.
+
+## Regras
+
+- Nome: `AAAA-MM-DD-slug-curto.md` (data do início do trabalho).
+- Toda mudança de comportamento, integração ou arquitetura **exige** doc com diagrama Mermaid.
+- A doc é escrita durante o trabalho, não depois: ela é o raciocínio, não o relatório.
+- Ao abrir o PR, preencher o campo `PR`; ao dar merge, acrescentar o commit final.
+- Branch e card ficam no cabeçalho — é o elo com o Taskosaur.
+
+## Índice
+
+| Data | Atualização | Card | PR |
+|---|---|---|---|
+| 2026-12-12 | [Esqueleto do repositório](2026-12-12-esqueleto-do-repositorio.md) | — | — |
