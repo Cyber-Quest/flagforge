@@ -34,6 +34,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Cache local com TTL (FLAG-14): a avaliação não consulta o banco por request.
+	cacheTTL := 30 * time.Second
+	if v := os.Getenv("FLAGFORGE_CACHE_TTL"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cacheTTL = d
+		}
+	}
+
 	// Persistência: Postgres quando FLAGFORGE_DATABASE_URL está definido;
 	// MemRepo caso contrário (modo de desenvolvimento sem banco).
 	var srv *httpapi.Server
@@ -50,13 +58,16 @@ func main() {
 		srv = httpapi.NewServer(httpapi.NewPostgresRepo(db)).
 			WithAuth(kr).
 			WithAudit(httpapi.NewPostgresAudit(db)).
-			WithRateLimit(rateLimit())
+			WithRateLimit(rateLimit()).
+			WithCache(httpapi.NewCacheFor(httpapi.NewPostgresRepo(db), cacheTTL))
 	} else {
 		log.Println("flagforge: FLAGFORGE_DATABASE_URL ausente — usando repositório em memória")
-		srv = httpapi.NewServer(httpapi.NewMemRepo()).
+		repo := httpapi.NewMemRepo()
+		srv = httpapi.NewServer(repo).
 			WithAuth(kr).
 			WithAudit(httpapi.NewMemAudit()).
-			WithRateLimit(rateLimit())
+			WithRateLimit(rateLimit()).
+			WithCache(httpapi.NewCacheFor(repo, cacheTTL))
 	}
 
 	server := &http.Server{

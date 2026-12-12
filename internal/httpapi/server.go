@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Cyber-Quest/flagforge/internal/auth"
+	"github.com/Cyber-Quest/flagforge/internal/cache"
 	"github.com/Cyber-Quest/flagforge/internal/engine"
 	"github.com/Cyber-Quest/flagforge/internal/ratelimit"
 )
@@ -49,6 +50,7 @@ type Server struct {
 	auth  *auth.Keyring
 	audit Auditor
 	limit *ratelimit.Bucket
+	cache *cache.Cache
 	mu    sync.Mutex
 }
 
@@ -165,6 +167,14 @@ func (s *Server) handleAs(method, path, body, actor string) (int, string) {
 			return 405, errorJSON("a trilha de auditoria é somente leitura")
 		}
 		return s.auditList(path)
+	}
+
+	// Revision: o cliente compara para saber se o snapshot local é velho.
+	if isRevisionPath(path) {
+		if method != "GET" {
+			return 405, errorJSON("revision é somente leitura")
+		}
+		return s.revisionJSON()
 	}
 
 	parts := splitPath(path)
@@ -312,6 +322,7 @@ func (s *Server) createAs(project, body, actor string) (int, string) {
 		return 500, errorJSON(err.Error())
 	}
 	s.record(actor, "create", project, rec.Key, nil, snapshot(rec))
+	s.invalidate(project)
 	b, _ := json.Marshal(rec)
 	return 201, string(b)
 }
@@ -397,6 +408,7 @@ func (s *Server) patchAs(project, key, body, actor string) (int, string) {
 		return 500, errorJSON(err.Error())
 	}
 	s.record(actor, "update", project, rec.Key, before, snapshot(rec))
+	s.invalidate(project)
 	b, _ := json.Marshal(rec)
 	return 200, string(b)
 }
@@ -411,10 +423,17 @@ func (s *Server) get(project, key string) (int, string) {
 }
 
 // variation responde ?variation= com o tipo JSON nativo (FLAG-3).
+//
+// Com cache ligado (FLAG-14), a avaliação não faz uma query por request: lê o
+// snapshot em memória, que só recarrega no TTL ou após uma escrita (Invalidate).
 func (s *Server) variation(project, key, query string) (int, string) {
 	variant := engine.Variant{}
 	enabled := false
-	if rec, ok := s.repo.Get(project, key); ok {
+	if s.cache != nil {
+		if flag, ok := s.cache.Get(project, key); ok {
+			variant, enabled = engine.VariantFor(flag, key, parseContext(query))
+		}
+	} else if rec, ok := s.repo.Get(project, key); ok {
 		flag := toEngineFlag(rec)
 		variant, enabled = engine.VariantFor(flag, key, parseContext(query))
 	}
@@ -425,6 +444,13 @@ func (s *Server) variation(project, key, query string) (int, string) {
 	}
 	b, _ := json.Marshal(resp)
 	return 200, string(b)
+}
+
+// invalidate derruba o snapshot do projeto após uma escrita aceita.
+func (s *Server) invalidate(project string) {
+	if s.cache != nil {
+		s.cache.Invalidate(project)
+	}
 }
 
 func parseContext(query string) engine.Context {

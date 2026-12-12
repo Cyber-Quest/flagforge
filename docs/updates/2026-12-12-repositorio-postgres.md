@@ -1,9 +1,10 @@
-# Atualização — Repositório Postgres com migração
+﻿# Atualização — Repositório Postgres com migração
 
 - **Card:** FLAG-13 — E3.1 — Repositório Postgres
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-13-postgres`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/10
+- **Merge:** 8760b6f (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
