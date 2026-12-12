@@ -1,9 +1,10 @@
-# Atualização — Rate limit por API key (token bucket)
+﻿# Atualização — Rate limit por API key (token bucket)
 
 - **Card:** FLAG-10 — E2.4 — Rate limit por API key
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-10-rate-limit`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/8
+- **Merge:** 857dc1b (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto

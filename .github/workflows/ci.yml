@@ -27,3 +27,22 @@ jobs:
 
       - name: go test
         run: go test -race -count=1 ./...
+
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: validar spec OpenAPI 3.1 (@redocly/cli lint)
+        run: npx --yes @redocly/cli@1 lint docs/openapi.yaml --format=stylish
+
+      - name: o contrato do servidor bate com o spec
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - run: go test -count=1 -run TestOpenAPI ./internal/httpapi

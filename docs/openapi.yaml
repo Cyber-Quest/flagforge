@@ -1,0 +1,521 @@
+openapi: 3.1.0
+
+info:
+  title: flagforge
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  description: |
+    Serviço de feature flags com semântica de avaliação explícita.
+
+    Autenticação: `Authorization: Bearer <API key>` em todas as rotas, exceto
+    `/healthz` e `/v1/schema`. Escopos: `read` (GET) e `write` (escritas);
+    a chave `*` libera tudo. O limite de requisições é por API key (token bucket).
+
+servers:
+  - url: https://api.flagforge.dev
+    description: Produção (o deploy real entra no FLAG-21)
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Serviço no ar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/schema:
+    get:
+      summary: Descoberta do contrato público
+      operationId: getSchema
+      security: []
+      responses:
+        '200':
+          description: Versão e tipos de flag aceitos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                  auth:
+                    type: string
+                  kinds:
+                    type: array
+                    items:
+                      type: string
+                      enum: [bool, string, number]
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/projects/{project}/flags:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    post:
+      summary: Cria uma flag
+      operationId: createFlag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagInput'
+            examples:
+              booleana:
+                value:
+                  key: checkout
+                  kind: bool
+                  enabled: true
+                  rollout: 50
+              string:
+                value:
+                  key: banner-cor
+                  kind: string
+                  enabled: true
+                  rollout: 100
+                  default: controle
+                  variations: [controle, azul]
+      responses:
+        '201':
+          description: Flag criada (versão 1)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flag'
+        '400':
+          $ref: '#/components/responses/BadJSON'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Já existe uma flag com esta key no projeto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/projects/{project}/flags/{key}:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Key'
+    get:
+      summary: Lê uma flag
+      operationId: getFlag
+      responses:
+        '200':
+          description: Flag encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      summary: Altera uma flag com controle de versão
+      operationId: updateFlag
+      description: |
+        `ifVersion` é obrigatório e carrega a versão que o cliente leu.
+        Se a versão atual divergir, a resposta é `409` — edição perdida não
+        existe silenciosamente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagPatch'
+      responses:
+        '200':
+          description: Flag atualizada (versão +1)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flag'
+        '400':
+          $ref: '#/components/responses/BadJSON'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito de versão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/projects/{project}/flags/{key}/variation:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Key'
+    get:
+      summary: Avalia a variação para um contexto
+      operationId: getVariation
+      description: |
+        Devolve a variação com o tipo JSON nativo do `kind` da flag:
+        `true` para boolean, `"azul"` para string, `42.5` para número.
+        Flag inexistente responde `200` com `enabled: false` e o default vazio.
+      parameters:
+        - name: user
+          in: query
+          schema:
+            type: string
+          description: Identificador do usuário (chave do bucket de rollout)
+        - name: segment
+          in: query
+          schema:
+            type: string
+          description: 'Segmentos no formato plan:pro,region:BR'
+          example: 'plan:pro,region:BR'
+      responses:
+        '200':
+          description: Resultado da avaliação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, enabled, variation]
+                properties:
+                  key:
+                    type: string
+                  enabled:
+                    type: boolean
+                  variation:
+                    description: Tipo nativo conforme o kind da flag
+                    oneOf:
+                      - type: boolean
+                      - type: string
+                      - type: number
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/audit:
+    get:
+      summary: Lê a trilha de auditoria (somente leitura)
+      operationId: listAudit
+      description: |
+        A trilha é append-only: quaisquer `PATCH`, `PUT` ou `DELETE` respondem
+        `405`. As entradas vêm da mais recente para a mais antiga.
+      parameters:
+        - name: project
+          in: query
+          schema:
+            type: string
+        - name: key
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+      responses:
+        '200':
+          description: Entradas da trilha
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          description: A trilha não aceita escrita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      description: API key configurada em FLAGFORGE_API_KEYS
+
+  parameters:
+    Project:
+      name: project
+      in: path
+      required: true
+      schema:
+        type: string
+        example: web
+    Key:
+      name: key
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9_.-]{0,62}$'
+        example: checkout
+
+  responses:
+    BadJSON:
+      description: Corpo vazio ou JSON malformado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: API key ausente ou inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Escopo insuficiente para a operação
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso inexistente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationFailed:
+      description: Validação por campo falhou
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+    InternalError:
+      description: Falha inesperada no armazenamento
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Limite de requisições da chave excedido
+      headers:
+        Retry-After:
+          description: Segundos até o próximo token
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          description: Capacidade da rajada (tokens)
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          description: Tokens restantes
+          schema:
+            type: integer
+        X-RateLimit-Policy:
+          description: Taxa configurada, ex. 60/s
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Kind:
+      type: string
+      enum: [bool, string, number]
+
+    Variant:
+      description: Valor tipado; o JSON é nativo (sem aspas em booleano/número)
+      oneOf:
+        - type: boolean
+        - type: string
+        - type: number
+
+    SegmentRule:
+      type: object
+      required: [match]
+      properties:
+        match:
+          type: object
+          additionalProperties:
+            type: string
+          description: Todos os pares precisam casar com o contexto
+        enabled:
+          type: boolean
+          description: Força liga/desliga para quem casa
+        value:
+          $ref: '#/components/schemas/Variant'
+
+    FlagInput:
+      type: object
+      required: [key, kind]
+      properties:
+        key:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_.-]{0,62}$'
+        kind:
+          $ref: '#/components/schemas/Kind'
+        enabled:
+          type: boolean
+          default: false
+        rollout:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+        default:
+          $ref: '#/components/schemas/Variant'
+        variations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        segments:
+          type: array
+          description: Ordem é precedência — a primeira regra que casa decide
+          items:
+            $ref: '#/components/schemas/SegmentRule'
+
+    FlagPatch:
+      type: object
+      required: [ifVersion]
+      properties:
+        ifVersion:
+          type: integer
+          description: Versão lida pelo cliente; divergência devolve 409
+        enabled:
+          type: boolean
+        rollout:
+          type: integer
+          minimum: 0
+          maximum: 100
+        default:
+          $ref: '#/components/schemas/Variant'
+        variations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentRule'
+        updatedBy:
+          type: string
+
+    Flag:
+      type: object
+      required: [project, key, enabled, rollout, kind, version]
+      properties:
+        project:
+          type: string
+        key:
+          type: string
+        enabled:
+          type: boolean
+        rollout:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/Kind'
+        default:
+          $ref: '#/components/schemas/Variant'
+        variations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentRule'
+        version:
+          type: integer
+        updatedBy:
+          type: string
+
+    AuditEntry:
+      type: object
+      required: [at, actor, action, project, key]
+      properties:
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+          description: Label da API key que fez a mudança
+        action:
+          type: string
+          enum: [create, update]
+        project:
+          type: string
+        key:
+          type: string
+        from:
+          type: object
+          additionalProperties: true
+        to:
+          type: object
+          additionalProperties: true
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    ValidationError:
+      type: object
+      required: [error, errors]
+      properties:
+        error:
+          type: string
+          const: validação falhou
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            key: "use 1-63 caracteres: minúsculas, dígitos, '.', '-' ou '_'; comece por letra ou dígito"
+            rollout: "rollout deve estar entre 0 e 100 (recebido 101)"
