@@ -1,9 +1,10 @@
-# Atualização — Trilha de auditoria append-only
+﻿# Atualização — Trilha de auditoria append-only
 
 - **Card:** FLAG-9 — E2.3 — Trilha de auditoria
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-9-auditoria`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/7
+- **Merge:** b7951bc (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
