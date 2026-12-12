@@ -23,3 +23,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [Autenticação por API key](2026-12-12-api-key.md) | FLAG-8 | [#6](https://github.com/Cyber-Quest/flagforge/pull/6) |
 | 2026-12-12 | [Trilha de auditoria](2026-12-12-trilha-de-auditoria.md) | FLAG-9 | [#7](https://github.com/Cyber-Quest/flagforge/pull/7) |
 | 2026-12-12 | [Rate limit por API key](2026-12-12-rate-limit.md) | FLAG-10 | [#8](https://github.com/Cyber-Quest/flagforge/pull/8) |
+| 2026-12-12 | [OpenAPI 3.1 validado no CI](2026-12-12-openapi.md) | FLAG-11 | — |
