@@ -9,6 +9,13 @@ type Flag struct {
 	Enabled bool
 	// Rollout é o percentual de usuários em que a flag fica ligada, de 0 a 100.
 	Rollout int
+	// Kind é o tipo da variação entregue (boolean, string ou número).
+	Kind Kind
+	// Default é a variação entregue quando a flag não liga.
+	Default Variant
+	// Variations são as variações sorteadas por bucket quando a flag liga.
+	// Vazio significa "só liga/desliga": o valor ligado é bool true.
+	Variations []Variant
 }
 
 // Catalog resolve flags por nome. A implementação de produção fica no FLAG-13;
@@ -29,6 +36,9 @@ type Catalog interface {
 //  4. usuário vazio com rollout parcial -> false (sem chave de bucket, não há
 //     como separá-lo de forma individual; ligar todos seria decisão implícita);
 //  5. usuário não vazio com rollout parcial -> bucket por hash FNV-1a do UserID.
+//
+// A partir do FLAG-4 (regras por segmento) o hash usa a chave do segmento que
+// casa com o contexto, com UserID como fallback.
 func Evaluate(c Catalog, name string, ctx Context) bool {
 	if c == nil {
 		return false
@@ -37,6 +47,11 @@ func Evaluate(c Catalog, name string, ctx Context) bool {
 	if !ok {
 		return false
 	}
+	return evaluated(flag, ctx)
+}
+
+// evaluated aplica as regras 2 a 5 sobre a flag já resolvida.
+func evaluated(flag Flag, ctx Context) bool {
 	if !flag.Enabled {
 		return false
 	}
@@ -48,7 +63,7 @@ func Evaluate(c Catalog, name string, ctx Context) bool {
 	case ctx.UserID == "":
 		return false
 	}
-	return bucket(name, ctx.UserID) < flag.Rollout
+	return bucket("", ctx.UserID) < flag.Rollout
 }
 
 // bucket devolve a posição do usuário no rollout, de 0 a 99.
