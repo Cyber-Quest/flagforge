@@ -18,4 +18,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [Esqueleto do repositório](2026-12-12-esqueleto-do-repositorio.md) | — | — |
 | 2026-12-12 | [Semântica de borda da avaliação](2026-12-12-semantica-de-borda.md) | FLAG-2 | [#1](https://github.com/Cyber-Quest/flagforge/pull/1) |
 | 2026-12-12 | [Regras por segmento](2026-12-12-regras-por-segmento.md) | FLAG-4 | [#3](https://github.com/Cyber-Quest/flagforge/pull/3) |
-| 2026-12-12 | [Benchmark da avaliação](2026-12-12-benchmark-da-avaliacao.md) | FLAG-5 | — |
+| 2026-12-12 | [Benchmark da avaliação](2026-12-12-benchmark-da-avaliacao.md) | FLAG-5 | [#4](https://github.com/Cyber-Quest/flagforge/pull/4) |
