@@ -32,7 +32,7 @@ func main() {
 	}
 
 	// Repositório em memória até o FLAG-13 (Postgres) implementar o mesmo Repo.
-	srv := httpapi.NewServer(httpapi.NewMemRepo()).WithAuth(kr)
+	srv := httpapi.NewServer(httpapi.NewMemRepo()).WithAuth(kr).WithAudit(httpapi.NewMemAudit())
 
 	server := &http.Server{
 		Addr:              ":" + addr,
