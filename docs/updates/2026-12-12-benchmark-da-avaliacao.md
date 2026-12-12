@@ -1,9 +1,10 @@
-# Atualização — Benchmark da avaliação com orçamento de alocação
+﻿# Atualização — Benchmark da avaliação com orçamento de alocação
 
 - **Card:** FLAG-5 — E1.4 — Benchmark da avaliação
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-5-benchmark`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/4
+- **Merge:** ff374fc (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto

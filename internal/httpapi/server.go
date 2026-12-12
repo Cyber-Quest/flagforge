@@ -1,0 +1,382 @@
+// Package httpapi expõe o serviço de flags por HTTP.
+//
+// O contrato do FLAG-7 é: escrita validada com mensagem útil e conflito de
+// versão explícito (409). O servidor é montado sobre `Handle`, uma função pura
+// (método, path, body) -> (status, body), para que os testes de contrato não
+// precisem de porta, goroutine ou sleep.
+package httpapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/Cyber-Quest/flagforge/internal/engine"
+)
+
+// Record é a flag persistida, com a versão otimista.
+type Record struct {
+	Project    string               `json:"project"`
+	Key        string               `json:"key"`
+	Enabled    bool                 `json:"enabled"`
+	Rollout    int                  `json:"rollout"`
+	Kind       string               `json:"kind"`
+	Default    engine.Variant       `json:"default"`
+	Variations []engine.Variant     `json:"variations,omitempty"`
+	Segments   []engine.SegmentRule `json:"segments,omitempty"`
+	Version    int                  `json:"version"`
+	UpdatedBy  string               `json:"updatedBy,omitempty"`
+}
+
+// Repo é o contrato de persistência. A implementação em memória vive aqui;
+// a de Postgres entra no FLAG-13 mantendo esta interface.
+type Repo interface {
+	Get(project, key string) (Record, bool)
+	List(project string) []Record
+	Put(project string, r Record) error
+}
+
+// Server resolve as rotas sobre um Repo.
+type Server struct {
+	repo Repo
+	mu   sync.Mutex
+}
+
+func NewServer(repo Repo) *Server {
+	return &Server{repo: repo}
+}
+
+var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,62}$`)
+
+// Handle é a porta única de entrada: o servidor HTTP real e os testes usam a mesma.
+func (s *Server) Handle(method, path, body string) (int, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	parts := splitPath(path)
+	// /v1/projects/{project}/flags[/{key}[/variation]]
+	if len(parts) < 4 || parts[0] != "v1" || parts[1] != "projects" || parts[3] != "flags" {
+		// /healthz e rotas desconhecidas
+		if len(parts) == 1 && parts[0] == "healthz" {
+			return 200, `{"status":"ok"}`
+		}
+		return 404, errorJSON("rota inexistente")
+	}
+	project := parts[2]
+	query := ""
+	if i := strings.IndexByte(project, '?'); i >= 0 {
+		project = project[:i]
+	}
+	if q := strings.SplitN(path, "?", 2); len(q) == 2 {
+		query = q[1]
+	}
+
+	switch {
+	case len(parts) == 4 && method == "POST":
+		return s.create(project, body)
+	case len(parts) == 5 && method == "GET":
+		return s.get(project, parts[4])
+	case len(parts) == 5 && method == "PATCH":
+		return s.patch(project, parts[4], body)
+	case len(parts) == 6 && parts[5] == "variation" && method == "GET":
+		return s.variation(project, parts[4], query)
+	}
+	return 405, errorJSON("método não permitido")
+}
+
+func splitPath(path string) []string {
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	var out []string
+	for _, p := range strings.Split(strings.Trim(path, "/"), "/") {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func errorJSON(msg string) string {
+	b, _ := json.Marshal(map[string]string{"error": msg})
+	return string(b)
+}
+
+func validationJSON(errs map[string]string) string {
+	b, _ := json.Marshal(map[string]any{"error": "validação falhou", "errors": errs})
+	return string(b)
+}
+
+// createInput é o corpo aceito por POST /v1/projects/{p}/flags.
+type createInput struct {
+	Key        string            `json:"key"`
+	Enabled    bool              `json:"enabled"`
+	Rollout    int               `json:"rollout"`
+	Kind       string            `json:"kind"`
+	Default    json.RawMessage   `json:"default"`
+	Variations []json.RawMessage `json:"variations"`
+	Segments   []segmentInput    `json:"segments"`
+}
+
+type segmentInput struct {
+	Match   map[string]string `json:"match"`
+	Enabled bool              `json:"enabled"`
+	Value   json.RawMessage   `json:"value"`
+}
+
+func (s *Server) create(project, body string) (int, string) {
+	if strings.TrimSpace(body) == "" {
+		return 400, errorJSON("corpo vazio")
+	}
+	var in createInput
+	if err := json.Unmarshal([]byte(body), &in); err != nil {
+		return 400, errorJSON("JSON malformado: " + err.Error())
+	}
+	errs := map[string]string{}
+	if !keyPattern.MatchString(in.Key) {
+		errs["key"] = "use 1-63 caracteres: minúsculas, dígitos, '.', '-' ou '_'; comece por letra ou dígito"
+	}
+	kind, ok := parseKind(in.Kind)
+	if !ok {
+		errs["kind"] = "kind deve ser um de: bool, string, number"
+	}
+	if in.Rollout < 0 || in.Rollout > 100 {
+		errs["rollout"] = fmt.Sprintf("rollout deve estar entre 0 e 100 (recebido %d)", in.Rollout)
+	}
+	if len(errs) > 0 {
+		return 422, validationJSON(errs)
+	}
+	if _, exists := s.repo.Get(project, in.Key); exists {
+		return 409, errorJSON("flag já existe neste projeto: " + in.Key)
+	}
+	rec := Record{
+		Project: project,
+		Key:     in.Key,
+		Enabled: in.Enabled,
+		Rollout: in.Rollout,
+		Kind:    in.Kind,
+		Version: 1,
+	}
+	if in.Default != nil {
+		if v, err := decodeVariant(in.Default, kind); err != nil {
+			return 422, validationJSON(map[string]string{"default": err.Error()})
+		} else {
+			rec.Default = v
+		}
+	}
+	for i, raw := range in.Variations {
+		v, err := decodeVariant(raw, kind)
+		if err != nil {
+			return 422, validationJSON(map[string]string{"variations": fmt.Sprintf("[%d] %s", i, err.Error())})
+		}
+		rec.Variations = append(rec.Variations, v)
+	}
+	for i, seg := range in.Segments {
+		if len(seg.Match) == 0 {
+			return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] match vazio casa todos os contextos", i)})
+		}
+		sv := engine.Variant{}
+		if len(seg.Value) > 0 {
+			v, err := decodeVariant(seg.Value, kind)
+			if err != nil {
+				return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] %s", i, err.Error())})
+			}
+			sv = v
+		}
+		rec.Segments = append(rec.Segments, engine.SegmentRule{Match: seg.Match, Enabled: seg.Enabled, Value: sv})
+	}
+	if err := s.repo.Put(project, rec); err != nil {
+		return 500, errorJSON(err.Error())
+	}
+	b, _ := json.Marshal(rec)
+	return 201, string(b)
+}
+
+// patchInput exige ifVersion: quem edita declara a versão que viu.
+type patchInput struct {
+	IfVersion  *int              `json:"ifVersion"`
+	Enabled    *bool             `json:"enabled"`
+	Rollout    *int              `json:"rollout"`
+	Default    json.RawMessage   `json:"default"`
+	Variations []json.RawMessage `json:"variations"`
+	Segments   []segmentInput    `json:"segments"`
+	UpdatedBy  string            `json:"updatedBy"`
+}
+
+func (s *Server) patch(project, key, body string) (int, string) {
+	rec, ok := s.repo.Get(project, key)
+	if !ok {
+		return 404, errorJSON("flag não encontrada: " + key)
+	}
+	var in patchInput
+	if err := json.Unmarshal([]byte(body), &in); err != nil {
+		return 400, errorJSON("JSON malformado: " + err.Error())
+	}
+	if in.IfVersion == nil {
+		return 422, validationJSON(map[string]string{"ifVersion": "obrigatório: envie a versão que você leu"})
+	}
+	if *in.IfVersion != rec.Version {
+		return 409, errorJSON(fmt.Sprintf("conflito de versão: você enviou %d, a versão atual é %d", *in.IfVersion, rec.Version))
+	}
+	if in.Rollout != nil {
+		if *in.Rollout < 0 || *in.Rollout > 100 {
+			return 422, validationJSON(map[string]string{"rollout": fmt.Sprintf("rollout deve estar entre 0 e 100 (recebido %d)", *in.Rollout)})
+		}
+		rec.Rollout = *in.Rollout
+	}
+	if in.Enabled != nil {
+		rec.Enabled = *in.Enabled
+	}
+	kind, _ := parseKind(rec.Kind)
+	if in.Default != nil {
+		v, err := decodeVariant(in.Default, kind)
+		if err != nil {
+			return 422, validationJSON(map[string]string{"default": err.Error()})
+		}
+		rec.Default = v
+	}
+	if in.Variations != nil {
+		rec.Variations = nil
+		for i, raw := range in.Variations {
+			v, err := decodeVariant(raw, kind)
+			if err != nil {
+				return 422, validationJSON(map[string]string{"variations": fmt.Sprintf("[%d] %s", i, err.Error())})
+			}
+			rec.Variations = append(rec.Variations, v)
+		}
+	}
+	if in.Segments != nil {
+		rec.Segments = nil
+		for i, seg := range in.Segments {
+			if len(seg.Match) == 0 {
+				return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] match vazio casa todos os contextos", i)})
+			}
+			sv := engine.Variant{}
+			if len(seg.Value) > 0 {
+				v, err := decodeVariant(seg.Value, kind)
+				if err != nil {
+					return 422, validationJSON(map[string]string{"segments": fmt.Sprintf("[%d] %s", i, err.Error())})
+				}
+				sv = v
+			}
+			rec.Segments = append(rec.Segments, engine.SegmentRule{Match: seg.Match, Enabled: seg.Enabled, Value: sv})
+		}
+	}
+	rec.Version++
+	rec.UpdatedBy = in.UpdatedBy
+	if err := s.repo.Put(project, rec); err != nil {
+		return 500, errorJSON(err.Error())
+	}
+	b, _ := json.Marshal(rec)
+	return 200, string(b)
+}
+
+func (s *Server) get(project, key string) (int, string) {
+	rec, ok := s.repo.Get(project, key)
+	if !ok {
+		return 404, errorJSON("flag não encontrada: " + key)
+	}
+	b, _ := json.Marshal(rec)
+	return 200, string(b)
+}
+
+// variation responde ?variation= com o tipo JSON nativo (FLAG-3).
+func (s *Server) variation(project, key, query string) (int, string) {
+	variant := engine.Variant{}
+	enabled := false
+	if rec, ok := s.repo.Get(project, key); ok {
+		flag := toEngineFlag(rec)
+		variant, enabled = engine.VariantFor(flag, key, parseContext(query))
+	}
+	resp := map[string]any{
+		"key":       key,
+		"enabled":   enabled,
+		"variation": variant,
+	}
+	b, _ := json.Marshal(resp)
+	return 200, string(b)
+}
+
+func parseContext(query string) engine.Context {
+	ctx := engine.Context{Segments: map[string]string{}}
+	for _, kv := range strings.Split(query, "&") {
+		if kv == "" {
+			continue
+		}
+		parts := strings.SplitN(kv, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		switch parts[0] {
+		case "user":
+			ctx.UserID = parts[1]
+		case "segment":
+			// segment=plan:pro,region:BR
+			for _, seg := range strings.Split(parts[1], ",") {
+				if i := strings.IndexByte(seg, ':'); i > 0 {
+					ctx.Segments[seg[:i]] = seg[i+1:]
+				}
+			}
+		}
+	}
+	return ctx
+}
+
+func toEngineFlag(r Record) engine.Flag {
+	kind, _ := parseKind(r.Kind)
+	return engine.Flag{
+		Enabled:    r.Enabled,
+		Rollout:    r.Rollout,
+		Kind:       kind,
+		Default:    r.Default,
+		Variations: r.Variations,
+		Segments:   r.Segments,
+	}
+}
+
+func parseKind(s string) (engine.Kind, bool) {
+	switch s {
+	case "bool":
+		return engine.KindBool, true
+	case "string":
+		return engine.KindString, true
+	case "number":
+		return engine.KindNumber, true
+	}
+	return engine.KindBool, false
+}
+
+// decodeVariant converte o JSON cru na variação do tipo declarado pela flag.
+func decodeVariant(raw json.RawMessage, kind engine.Kind) (engine.Variant, error) {
+	var v engine.Variant
+	switch kind {
+	case engine.KindString:
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return v, fmt.Errorf("default/variação deve ser string para kind=string")
+		}
+		return engine.Variant{Kind: engine.KindString, Str: s}, nil
+	case engine.KindNumber:
+		var n float64
+		if err := json.Unmarshal(raw, &n); err != nil {
+			return v, fmt.Errorf("default/variação deve ser número para kind=number")
+		}
+		return engine.Variant{Kind: engine.KindNumber, Num: n}, nil
+	default:
+		var b bool
+		if err := json.Unmarshal(raw, &b); err != nil {
+			return v, fmt.Errorf("default/variação deve ser booleano para kind=bool")
+		}
+		return engine.Variant{Kind: engine.KindBool, Bool: b}, nil
+	}
+}
+
+// List devolve as flags de um projeto ordenadas por chave (usada pelo seed e pelo GET de coleção).
+func (s *Server) List(project string) []Record {
+	out := s.repo.List(project)
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}
