@@ -11,11 +11,14 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/engine"
+	"github.com/Cyber-Quest/flagforge/internal/ratelimit"
 )
 
 // Record é a flag persistida, com a versão otimista.
@@ -45,6 +48,7 @@ type Server struct {
 	repo  Repo
 	auth  *auth.Keyring
 	audit Auditor
+	limit *ratelimit.Bucket
 	mu    sync.Mutex
 }
 
@@ -62,6 +66,12 @@ func (s *Server) WithAuth(kr *auth.Keyring) *Server {
 // WithAudit liga a trilha de auditoria append-only (FLAG-9).
 func (s *Server) WithAudit(a Auditor) *Server {
 	s.audit = a
+	return s
+}
+
+// WithRateLimit liga o token bucket por API key (FLAG-10).
+func (s *Server) WithRateLimit(b *ratelimit.Bucket) *Server {
+	s.limit = b
 	return s
 }
 
@@ -83,18 +93,38 @@ func scopeFor(method, path string) string {
 
 // HandleAuth é a porta única do servidor autenticado: (método, path, Authorization, body).
 func (s *Server) HandleAuth(method, path, authorization, body string) (int, string) {
+	status, resp, _ := s.handleFull(method, path, authorization, body)
+	return status, resp
+}
+
+// handleFull devolve também os headers de limite (FLAG-10).
+func (s *Server) handleFull(method, path, authorization, body string) (int, string, map[string]string) {
+	headers := map[string]string{}
 	actor := "anonymous"
 	if s.auth != nil && !publicPath(path) {
 		key, err := s.auth.Authenticate(authorization)
 		if err != nil {
-			return 401, errorJSON(err.Error())
+			return 401, errorJSON(err.Error()), headers
 		}
 		if scope := scopeFor(method, path); !key.Allows(scope) {
-			return 403, errorJSON(fmt.Sprintf("escopo %q não autorizado para esta chave", scope))
+			return 403, errorJSON(fmt.Sprintf("escopo %q não autorizado para esta chave", scope)), headers
 		}
 		actor = key.Label
+		if s.limit != nil {
+			headers["X-RateLimit-Limit"] = strconv.Itoa(s.limit.Burst())
+			headers["X-RateLimit-Policy"] = strconv.Itoa(s.limit.Rate()) + "/s"
+			if !s.limit.Allow(key.Label) {
+				retry := s.limit.RetryAfter(key.Label)
+				headers["Retry-After"] = strconv.Itoa(int(retry/time.Second) + 1)
+				headers["X-RateLimit-Remaining"] = "0"
+				return 429, errorJSON("limite de requisições excedido para esta chave"), headers
+			}
+			remaining, _ := s.limit.Remaining(key.Label)
+			headers["X-RateLimit-Remaining"] = strconv.Itoa(remaining)
+		}
 	}
-	return s.handleAs(method, path, body, actor)
+	status, resp := s.handleAs(method, path, body, actor)
+	return status, resp, headers
 }
 
 // Handler devolve o http.Handler do servidor real.
@@ -109,8 +139,11 @@ func (s *Server) Handler() http.Handler {
 				break
 			}
 		}
-		status, resp := s.HandleAuth(r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b.String())
+		status, resp, headers := s.handleFull(r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b.String())
 		w.Header().Set("Content-Type", "application/json")
+		for k, v := range headers {
+			w.Header().Set(k, v)
+		}
 		w.WriteHeader(status)
 		fmt.Fprint(w, resp)
 	})

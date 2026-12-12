@@ -21,4 +21,5 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [Benchmark da avaliação](2026-12-12-benchmark-da-avaliacao.md) | FLAG-5 | [#4](https://github.com/Cyber-Quest/flagforge/pull/4) |
 | 2026-12-12 | [CRUD de flags](2026-12-12-crud-de-flags.md) | FLAG-7 | [#5](https://github.com/Cyber-Quest/flagforge/pull/5) |
 | 2026-12-12 | [Autenticação por API key](2026-12-12-api-key.md) | FLAG-8 | [#6](https://github.com/Cyber-Quest/flagforge/pull/6) |
-| 2026-12-12 | [Trilha de auditoria](2026-12-12-trilha-de-auditoria.md) | FLAG-9 | — |
+| 2026-12-12 | [Trilha de auditoria](2026-12-12-trilha-de-auditoria.md) | FLAG-9 | [#7](https://github.com/Cyber-Quest/flagforge/pull/7) |
+| 2026-12-12 | [Rate limit por API key](2026-12-12-rate-limit.md) | FLAG-10 | — |
