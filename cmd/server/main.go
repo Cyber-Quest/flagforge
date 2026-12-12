@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -10,6 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/httpapi"
@@ -31,8 +34,30 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Repositório em memória até o FLAG-13 (Postgres) implementar o mesmo Repo.
-	srv := httpapi.NewServer(httpapi.NewMemRepo()).WithAuth(kr).WithAudit(httpapi.NewMemAudit())
+	// Persistência: Postgres quando FLAGFORGE_DATABASE_URL está definido;
+	// MemRepo caso contrário (modo de desenvolvimento sem banco).
+	var srv *httpapi.Server
+	if dsn := os.Getenv("FLAGFORGE_DATABASE_URL"); dsn != "" {
+		db, err := sql.Open("pgx", dsn)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "flagforge: abrir banco: %v\n", err)
+			os.Exit(1)
+		}
+		if err := httpapi.Migrate(db); err != nil {
+			fmt.Fprintf(os.Stderr, "flagforge: migração: %v\n", err)
+			os.Exit(1)
+		}
+		srv = httpapi.NewServer(httpapi.NewPostgresRepo(db)).
+			WithAuth(kr).
+			WithAudit(httpapi.NewPostgresAudit(db)).
+			WithRateLimit(rateLimit())
+	} else {
+		log.Println("flagforge: FLAGFORGE_DATABASE_URL ausente — usando repositório em memória")
+		srv = httpapi.NewServer(httpapi.NewMemRepo()).
+			WithAuth(kr).
+			WithAudit(httpapi.NewMemAudit()).
+			WithRateLimit(rateLimit())
+	}
 
 	server := &http.Server{
 		Addr:              ":" + addr,
