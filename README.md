@@ -28,3 +28,5 @@ docs/updates/        # uma doc por atualização, com diagrama Mermaid
 
 Branch por card (`feat/<CARD>-slug`), teste antes do código, doc em `docs/updates/`,
 PR por card. Ver `docs/updates/README.md`.
+
+
