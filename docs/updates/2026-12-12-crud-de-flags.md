@@ -3,7 +3,8 @@
 - **Card:** FLAG-7 — E2.1 — CRUD de flags
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-7-crud-de-flags`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/5
+- **Merge:** 1927e00 (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
