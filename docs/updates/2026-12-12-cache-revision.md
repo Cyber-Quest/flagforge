@@ -1,9 +1,10 @@
-# Atualização — Cache local com TTL e endpoint de revision
+﻿# Atualização — Cache local com TTL e endpoint de revision
 
 - **Card:** FLAG-14 — E3.2 — Cache local com TTL
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-14-cache-revision`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/11
+- **Merge:** 85bbd5f (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
