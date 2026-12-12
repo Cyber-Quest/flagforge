@@ -1,9 +1,8 @@
 // Package engine avalia flags para um contexto de usuário.
 //
-// O esqueleto existe para fixar a fronteira do domínio antes dos cards E1:
-// o avaliador recebe uma flag e um contexto e devolve uma decisão determinística.
-// As decisões de borda (usuário vazio, rollout 0/100, flag inexistente),
-// as variações tipadas e as regras por segmento entram nos cards FLAG-2..FLAG-4.
+// As decisões de borda da avaliação (flag inexistente, rollout 0/100, usuário
+// vazio) estão em evaluate.go e são cobertas por teste de tabela em
+// evaluate_test.go — ver docs/updates/2026-12-12-semantica-de-borda.md.
 package engine
 
 // Context é o contexto de avaliação enviado pelo chamador.
@@ -14,7 +13,7 @@ type Context struct {
 
 // Decide devolve se a flag está ligada para o contexto.
 //
-// TODO(FLAG-1): contrato ainda não fechado — ver docs/updates/README.md.
+// Deprecated: semântica indefinida; use Evaluate com um Catalog.
 func Decide(_ Context) bool {
 	return false
 }
