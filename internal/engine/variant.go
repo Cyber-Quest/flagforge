@@ -86,7 +86,20 @@ func (v *Variant) UnmarshalJSON(data []byte) error {
 // usuário escolhe Variations[bucket % len(Variations)] — o mesmo hash do rollout,
 // portanto determinístico no processo e entre processos.
 // Quando não liga, devolve Default e false.
+//
+// Segmentos (FLAG-4): se uma regra casa, ela decide — a primeira em ordem de
+// precedência. Regra que casa e está Enabled devolve Value. Regra que casa e
+// está desligada devolve Default, false.
 func VariantFor(flag Flag, name string, ctx Context) (Variant, bool) {
+	if !flag.Enabled {
+		return flag.Default, false
+	}
+	if rule, ok := firstMatching(flag.Segments, ctx); ok {
+		if !rule.Enabled {
+			return flag.Default, false
+		}
+		return rule.Value, true
+	}
 	if !evaluated(flag, ctx) {
 		return flag.Default, false
 	}
