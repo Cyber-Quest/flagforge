@@ -1,9 +1,10 @@
-# Atualização — Regras por segmento (plan=pro, region=BR)
+﻿# Atualização — Regras por segmento (plan=pro, region=BR)
 
 - **Card:** FLAG-4 — E1.3 — Regras por segmento
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-4-regras-por-segmento`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/3
+- **Merge:** 1790438 (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
