@@ -16,6 +16,9 @@ type Flag struct {
 	// Variations são as variações sorteadas por bucket quando a flag liga.
 	// Vazio significa "só liga/desliga": o valor ligado é bool true.
 	Variations []Variant
+	// Segments são as regras por segmento, em ordem de precedência.
+	// A primeira que casar com o contexto decide com Enabled/Value.
+	Segments []SegmentRule
 }
 
 // Catalog resolve flags por nome. A implementação de produção fica no FLAG-13;
@@ -51,9 +54,16 @@ func Evaluate(c Catalog, name string, ctx Context) bool {
 }
 
 // evaluated aplica as regras 2 a 5 sobre a flag já resolvida.
+//
+// Antes delas, uma regra de segmento que casa decide liga/desliga e valor
+// (FLAG-4): o kill switch continua vencendo, porque evaluated verificou
+// Enabled antes de chegar aqui.
 func evaluated(flag Flag, ctx Context) bool {
 	if !flag.Enabled {
 		return false
+	}
+	if rule, ok := firstMatching(flag.Segments, ctx); ok {
+		return rule.Enabled
 	}
 	switch {
 	case flag.Rollout >= 100:

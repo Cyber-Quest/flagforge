@@ -1,9 +1,10 @@
-# Atualização — Variações tipadas (boolean, string, número)
+﻿# Atualização — Variações tipadas (boolean, string, número)
 
 - **Card:** FLAG-3 — E1.2 — Variações além de ligado/desligado
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-3-variacoes`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/2
+- **Merge:** 16e39f8 (squash em 2026-12-12)
 - **Autor:** Wesley Campana
 
 ## Contexto
