@@ -42,9 +42,10 @@ type Repo interface {
 
 // Server resolve as rotas sobre um Repo e, quando configurado, exige API key.
 type Server struct {
-	repo Repo
-	auth *auth.Keyring
-	mu   sync.Mutex
+	repo  Repo
+	auth  *auth.Keyring
+	audit Auditor
+	mu    sync.Mutex
 }
 
 func NewServer(repo Repo) *Server {
@@ -55,6 +56,12 @@ func NewServer(repo Repo) *Server {
 // pelos testes de contrato que não exercitam auth.
 func (s *Server) WithAuth(kr *auth.Keyring) *Server {
 	s.auth = kr
+	return s
+}
+
+// WithAudit liga a trilha de auditoria append-only (FLAG-9).
+func (s *Server) WithAudit(a Auditor) *Server {
+	s.audit = a
 	return s
 }
 
@@ -76,6 +83,7 @@ func scopeFor(method, path string) string {
 
 // HandleAuth é a porta única do servidor autenticado: (método, path, Authorization, body).
 func (s *Server) HandleAuth(method, path, authorization, body string) (int, string) {
+	actor := "anonymous"
 	if s.auth != nil && !publicPath(path) {
 		key, err := s.auth.Authenticate(authorization)
 		if err != nil {
@@ -84,8 +92,9 @@ func (s *Server) HandleAuth(method, path, authorization, body string) (int, stri
 		if scope := scopeFor(method, path); !key.Allows(scope) {
 			return 403, errorJSON(fmt.Sprintf("escopo %q não autorizado para esta chave", scope))
 		}
+		actor = key.Label
 	}
-	return s.Handle(method, path, body)
+	return s.handleAs(method, path, body, actor)
 }
 
 // Handler devolve o http.Handler do servidor real.
@@ -109,8 +118,21 @@ func (s *Server) Handler() http.Handler {
 
 // Handle é a porta única de entrada: o servidor HTTP real e os testes usam a mesma.
 func (s *Server) Handle(method, path, body string) (int, string) {
+	return s.handleAs(method, path, body, "anonymous")
+}
+
+// handleAs é Handle com o ator que a auditoria vai registrar.
+func (s *Server) handleAs(method, path, body, actor string) (int, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// Trilha de auditoria: somente leitura e somente append.
+	if p := strings.TrimSuffix(strings.SplitN(path, "?", 2)[0], "/"); p == "/v1/audit" {
+		if method != "GET" {
+			return 405, errorJSON("a trilha de auditoria é somente leitura")
+		}
+		return s.auditList(path)
+	}
 
 	parts := splitPath(path)
 	// /v1/projects/{project}/flags[/{key}[/variation]]
@@ -134,11 +156,11 @@ func (s *Server) Handle(method, path, body string) (int, string) {
 
 	switch {
 	case len(parts) == 4 && method == "POST":
-		return s.create(project, body)
+		return s.createAs(project, body, actor)
 	case len(parts) == 5 && method == "GET":
 		return s.get(project, parts[4])
 	case len(parts) == 5 && method == "PATCH":
-		return s.patch(project, parts[4], body)
+		return s.patchAs(project, parts[4], body, actor)
 	case len(parts) == 6 && parts[5] == "variation" && method == "GET":
 		return s.variation(project, parts[4], query)
 	}
@@ -189,6 +211,10 @@ type segmentInput struct {
 }
 
 func (s *Server) create(project, body string) (int, string) {
+	return s.createAs(project, body, "anonymous")
+}
+
+func (s *Server) createAs(project, body, actor string) (int, string) {
 	if strings.TrimSpace(body) == "" {
 		return 400, errorJSON("corpo vazio")
 	}
@@ -252,6 +278,7 @@ func (s *Server) create(project, body string) (int, string) {
 	if err := s.repo.Put(project, rec); err != nil {
 		return 500, errorJSON(err.Error())
 	}
+	s.record(actor, "create", project, rec.Key, nil, snapshot(rec))
 	b, _ := json.Marshal(rec)
 	return 201, string(b)
 }
@@ -268,10 +295,15 @@ type patchInput struct {
 }
 
 func (s *Server) patch(project, key, body string) (int, string) {
+	return s.patchAs(project, key, body, "anonymous")
+}
+
+func (s *Server) patchAs(project, key, body, actor string) (int, string) {
 	rec, ok := s.repo.Get(project, key)
 	if !ok {
 		return 404, errorJSON("flag não encontrada: " + key)
 	}
+	before := snapshot(rec)
 	var in patchInput
 	if err := json.Unmarshal([]byte(body), &in); err != nil {
 		return 400, errorJSON("JSON malformado: " + err.Error())
@@ -331,6 +363,7 @@ func (s *Server) patch(project, key, body string) (int, string) {
 	if err := s.repo.Put(project, rec); err != nil {
 		return 500, errorJSON(err.Error())
 	}
+	s.record(actor, "update", project, rec.Key, before, snapshot(rec))
 	b, _ := json.Marshal(rec)
 	return 200, string(b)
 }
