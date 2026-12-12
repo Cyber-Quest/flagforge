@@ -58,7 +58,7 @@ func Evaluate(c Catalog, name string, ctx Context) bool {
 func bucket(name, userID string) int {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
-	_, _ = h.Write([]byte{0x1f}) // separador para não colidir "ab"+"c" com "a"+"bc"
+	_, _ = h.Write([]byte{0x1f}) // separador: "ab"+"c" não colide com "a"+"bc"
 	_, _ = h.Write([]byte(userID))
 	return int(h.Sum32() % 100)
 }
