@@ -1,9 +1,9 @@
-# Atualização — Semântica de borda da avaliação
+﻿# Atualização — Semântica de borda da avaliação
 
 - **Card:** FLAG-2 — E1.1 — Semântica de borda (usuário vazio, rollout 0/100, flag inexistente)
 - **Data:** 2026-12-12
 - **Branch:** `feat/flag-2-semantica-de-borda`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/1
 - **Autor:** Wesley Campana
 
 ## Contexto
