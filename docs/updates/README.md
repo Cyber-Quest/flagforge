@@ -31,7 +31,7 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [SDK TypeScript](2026-12-12-sdk-ts.md) | FLAG-17 | [#14](https://github.com/Cyber-Quest/flagforge/pull/14) |
 | 2026-12-13 | [Deploy público (Vercel + Supabase)](2026-12-13-deploy-vercel.md) | FLAG-21 | [#15](https://github.com/Cyber-Quest/flagforge/pull/15) · [ao vivo](https://flagforge-theta.vercel.app) |
 | 2026-12-13 | [Query percent-encoded quebrava segmento](2026-12-13-query-percent-encoding.md) | FLAG-21 (bugfix) | [#17](https://github.com/Cyber-Quest/flagforge/pull/17) |
-| 2026-12-13 | [Métricas Prometheus e dashboard](2026-12-13-metricas-prometheus.md) | FLAG-19 | — |
-| 2026-12-13 | [OpenTelemetry com propagação W3C](2026-12-13-opentelemetry.md) | FLAG-20 | — |
-| 2026-12-13 | [Runbook de operação](2026-12-13-runbook.md) | FLAG-23 | — |
-| 2026-12-13 | [Load test k6 com 200 rps](2026-12-13-loadtest-k6.md) | FLAG-22 | — |
+| 2026-12-13 | [Métricas Prometheus e dashboard](2026-12-13-metricas-prometheus.md) | FLAG-19 | [#19](https://github.com/Cyber-Quest/flagforge/pull/19) |
+| 2026-12-13 | [OpenTelemetry com propagação W3C](2026-12-13-opentelemetry.md) | FLAG-20 | [#20](https://github.com/Cyber-Quest/flagforge/pull/20) |
+| 2026-12-13 | [Runbook de operação](2026-12-13-runbook.md) | FLAG-23 | [#21](https://github.com/Cyber-Quest/flagforge/pull/21) |
+| 2026-12-13 | [Load test k6 com 200 rps](2026-12-13-loadtest-k6.md) | FLAG-22 | [#22](https://github.com/Cyber-Quest/flagforge/pull/22) |

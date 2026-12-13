@@ -1,9 +1,10 @@
-# Atualização — OpenTelemetry com propagação W3C
+﻿# Atualização — OpenTelemetry com propagação W3C
 
 - **Card:** FLAG-20 — E4.2 — OpenTelemetry com propagação W3C
 - **Data:** 2026-12-13
 - **Branch:** `feat/flag-20-opentelemetry`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/20
+- **Merge:** 9eb5f3b (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto

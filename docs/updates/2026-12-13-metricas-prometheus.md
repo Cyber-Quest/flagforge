@@ -1,9 +1,10 @@
-# Atualização — Métricas Prometheus e dashboard com tráfego real
+﻿# Atualização — Métricas Prometheus e dashboard com tráfego real
 
 - **Card:** FLAG-19 — E4.1 — Métricas Prometheus (latência, cache hit, erro por rota)
 - **Data:** 2026-12-13
 - **Branch:** `feat/flag-19-metricas-prometheus`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/19
+- **Merge:** 5cc7904 (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto
