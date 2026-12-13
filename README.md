@@ -60,6 +60,7 @@ deploy/observability/ # Prometheus + Grafana provisionados (FLAG-19)
 docs/updates/        # uma doc por atualização, com diagrama Mermaid
 docs/deploy.md       # deploy público (Vercel + Supabase)
 docs/observability.md # métricas, dashboard e como subir a stack
+docs/runbook.md      # rotação de chave, rollback e incidente de flag
 ```
 
 ## Fluxo de trabalho
