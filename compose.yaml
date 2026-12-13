@@ -1,4 +1,4 @@
-﻿name: flagforge
+name: flagforge
 
 # Um comando sobe tudo:
 #   docker compose up --build
@@ -73,6 +73,37 @@ services:
       api:
         condition: service_healthy
     restart: "no"
+
+  # Observabilidade (FLAG-19): `docker compose --profile obs up -d`.
+  # O Prometheus raspa /metrics a cada 5s; o Grafana já sobe com o datasource e
+  # o dashboard "flagforge" provisionados (sem clique manual).
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    profiles: ["obs"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - flagforge
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    profiles: ["obs"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000" # 3000 é a porta do Taskosaur nesta máquina
+    networks:
+      - flagforge
+    depends_on:
+      - prometheus
 
 networks:
   flagforge:

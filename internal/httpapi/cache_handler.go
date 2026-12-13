@@ -13,6 +13,9 @@ import (
 // escrita aceita — o mesmo ponto que registra a auditoria.
 func (s *Server) WithCache(c *cache.Cache) *Server {
 	s.cache = c
+	if s.metrics != nil {
+		c.OnGet(s.metrics.observeCache)
+	}
 	return s
 }
 

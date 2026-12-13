@@ -35,6 +35,7 @@ type Cache struct {
 	now    func() time.Time
 	data   map[string]entry
 	rev    uint64
+	onGet  func(hit bool)
 }
 
 // New cria o cache. `now` nulo usa time.Now (injetável para teste).
@@ -56,6 +57,15 @@ func New(source Source, ttl time.Duration, now func() time.Time) *Cache {
 
 func key(project, flag string) string { return project + "\x00" + flag }
 
+// OnGet registra um observador chamado a cada Get: hit=true quando o snapshot
+// local foi servido, false quando precisou consultar o Source. Alimenta as
+// métricas do FLAG-19 sem acoplar o cache ao Prometheus.
+func (c *Cache) OnGet(fn func(hit bool)) {
+	c.mu.Lock()
+	c.onGet = fn
+	c.mu.Unlock()
+}
+
 // Get devolve a flag do cache, carregando do Source quando expirou.
 //
 // Flag inexistente também é cacheada (negative caching): sem isso, um cliente
@@ -66,14 +76,26 @@ func (c *Cache) Get(project, name string) (engine.Flag, bool) {
 	e, ok := c.data[k]
 	c.mu.RUnlock()
 	if ok && c.now().Before(e.expires) {
+		c.observe(true)
 		return e.flag, e.found
 	}
 
 	flag, found := c.source.Get(project, name)
+	c.observe(false)
 	c.mu.Lock()
 	c.data[k] = entry{flag: flag, found: found, expires: c.now().Add(c.ttl)}
 	c.mu.Unlock()
 	return flag, found
+}
+
+// observe chama o observador de hit/miss, se houver.
+func (c *Cache) observe(hit bool) {
+	c.mu.RLock()
+	fn := c.onGet
+	c.mu.RUnlock()
+	if fn != nil {
+		fn(hit)
+	}
 }
 
 // Invalidate derruba o snapshot do projeto e avança a revision.

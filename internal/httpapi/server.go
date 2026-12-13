@@ -47,16 +47,17 @@ type Repo interface {
 
 // Server resolve as rotas sobre um Repo e, quando configurado, exige API key.
 type Server struct {
-	repo  Repo
-	auth  *auth.Keyring
-	audit Auditor
-	limit *ratelimit.Bucket
-	cache *cache.Cache
-	mu    sync.Mutex
+	repo    Repo
+	auth    *auth.Keyring
+	audit   Auditor
+	limit   *ratelimit.Bucket
+	cache   *cache.Cache
+	metrics *metricsSet
+	mu      sync.Mutex
 }
 
 func NewServer(repo Repo) *Server {
-	return &Server{repo: repo}
+	return &Server{repo: repo, metrics: newMetrics()}
 }
 
 // WithAuth liga a autenticação. Sem ele o servidor fica aberto — usado apenas
@@ -100,8 +101,21 @@ func (s *Server) HandleAuth(method, path, authorization, body string) (int, stri
 	return status, resp
 }
 
-// handleFull devolve também os headers de limite (FLAG-10).
+// handleFull devolve também os headers de limite (FLAG-10) e é o único lugar
+// que observa métricas: toda requisição, inclusive as recusadas (401/403/429),
+// passa por aqui.
 func (s *Server) handleFull(method, path, authorization, body string) (int, string, map[string]string) {
+	start := time.Now()
+	status, resp, headers := s.handleCore(method, path, authorization, body)
+	route := routeLabel(path)
+	if route != "metrics" {
+		s.metrics.observeRequest(method, route, status, time.Since(start))
+	}
+	return status, resp, headers
+}
+
+// handleCore é o pipeline em si (auth, limite de taxa, roteamento).
+func (s *Server) handleCore(method, path, authorization, body string) (int, string, map[string]string) {
 	headers := map[string]string{}
 	actor := "anonymous"
 	if s.auth != nil && !publicPath(path) {
@@ -131,8 +145,15 @@ func (s *Server) handleFull(method, path, authorization, body string) (int, stri
 }
 
 // Handler devolve o http.Handler do servidor real.
+//
+// /metrics é atendido antes do pipeline: é rota de scrape do Prometheus e não
+// passa por autenticação (as métricas são agregadas; nenhum dado de flag vaza).
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isMetricsPath(r.URL.RequestURI()) {
+			s.metrics.handler.ServeHTTP(w, r)
+			return
+		}
 		var b strings.Builder
 		buf := make([]byte, 4096)
 		for {
@@ -154,7 +175,8 @@ func (s *Server) Handler() http.Handler {
 
 // Handle é a porta única de entrada: o servidor HTTP real e os testes usam a mesma.
 func (s *Server) Handle(method, path, body string) (int, string) {
-	return s.handleAs(method, path, body, "anonymous")
+	status, resp, _ := s.handleFull(method, path, "", body)
+	return status, resp
 }
 
 // handleAs é Handle com o ator que a auditoria vai registrar.
