@@ -36,4 +36,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-13 | [Runbook de operação](2026-12-13-runbook.md) | FLAG-23 | [#21](https://github.com/Cyber-Quest/flagforge/pull/21) |
 | 2026-12-13 | [Load test k6 com 200 rps](2026-12-13-loadtest-k6.md) | FLAG-22 | [#22](https://github.com/Cyber-Quest/flagforge/pull/22) |
 | 2026-12-13 | [Linha de base: custo de mudar comportamento](2026-12-13-linha-de-base.md) | FLAG-26 | [#24](https://github.com/Cyber-Quest/flagforge/pull/24) |
-| 2026-12-13 | [SDK Go com contexto público](2026-12-13-sdk-context-publico.md) | FLAG-32 (bug) | — |
+| 2026-12-13 | [SDK Go com contexto público](2026-12-13-sdk-context-publico.md) | FLAG-32 (bug) | [#26](https://github.com/Cyber-Quest/flagforge/pull/26) |
