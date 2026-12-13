@@ -21,6 +21,19 @@ import (
 	"github.com/Cyber-Quest/flagforge/internal/engine"
 )
 
+// Context é o contexto de avaliação do cliente: quem é o usuário e a que
+// segmentos ele pertence.
+//
+// É um tipo público do SDK de propósito: a API não pode expor tipos de
+// internal/engine, que o Go proíbe importar de fora deste módulo. A tradução
+// para o avaliador do servidor é interna.
+type Context struct {
+	// UserID identifica o usuário na avaliação (bucket do rollout).
+	UserID string
+	// Segments são os pares que casam regras de segmento (ex.: plan=pro).
+	Segments map[string]string
+}
+
 // Config do cliente.
 type Config struct {
 	// BaseURL do servidor, ex. http://localhost:8080
@@ -136,7 +149,7 @@ func (c *Client) refreshRevision(ctx context.Context) error {
 }
 
 // evaluate consulta a variação; em erro de rede devolve o snapshot local.
-func (c *Client) evaluate(ctx context.Context, key string, flagCtx engine.Context) (engine.Variant, bool, error) {
+func (c *Client) evaluate(ctx context.Context, key string, flagCtx Context) (engine.Variant, bool, error) {
 	path := fmt.Sprintf("/v1/projects/%s/flags/%s/variation?%s",
 		url.PathEscape(c.cfg.Project), url.PathEscape(key), encodeContext(flagCtx))
 
@@ -176,7 +189,7 @@ func (c *Client) evaluate(ctx context.Context, key string, flagCtx engine.Contex
 }
 
 // Bool avalia uma flag booleana.
-func (c *Client) Bool(ctx context.Context, key string, flagCtx engine.Context) (bool, error) {
+func (c *Client) Bool(ctx context.Context, key string, flagCtx Context) (bool, error) {
 	v, on, err := c.evaluate(ctx, key, flagCtx)
 	if err != nil {
 		return false, err
@@ -185,7 +198,7 @@ func (c *Client) Bool(ctx context.Context, key string, flagCtx engine.Context) (
 }
 
 // String avalia uma flag de texto.
-func (c *Client) String(ctx context.Context, key string, flagCtx engine.Context) (string, error) {
+func (c *Client) String(ctx context.Context, key string, flagCtx Context) (string, error) {
 	v, _, err := c.evaluate(ctx, key, flagCtx)
 	if err != nil {
 		return "", err
@@ -194,7 +207,7 @@ func (c *Client) String(ctx context.Context, key string, flagCtx engine.Context)
 }
 
 // Number avalia uma flag numérica.
-func (c *Client) Number(ctx context.Context, key string, flagCtx engine.Context) (float64, error) {
+func (c *Client) Number(ctx context.Context, key string, flagCtx Context) (float64, error) {
 	v, _, err := c.evaluate(ctx, key, flagCtx)
 	if err != nil {
 		return 0, err
@@ -233,7 +246,13 @@ func (c *Client) setError(err error) {
 }
 
 // encodeContext serializa o contexto como a API espera (user + segment).
-func encodeContext(ctx engine.Context) string {
+// toEngineContext traduz o contexto público para o avaliador do servidor.
+// Fica privado de propósito: é detalhe de implementação, não contrato.
+func toEngineContext(ctx Context) engine.Context {
+	return engine.Context{UserID: ctx.UserID, Segments: ctx.Segments}
+}
+
+func encodeContext(ctx Context) string {
 	q := url.Values{}
 	if ctx.UserID != "" {
 		q.Set("user", ctx.UserID)
