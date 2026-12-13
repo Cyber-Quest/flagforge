@@ -122,9 +122,38 @@ GET  .../pricing-limit/variation?segment=plan:free             # variation 10
 Testes: `go test ./internal/httpapi` cobre `TestVercelDockerfileBuildsServer` e
 `TestDeployDocCoversRequiredConfig`. CI: job `image` repete o smoke em cada PR.
 
+## Em produção
+
+**URL:** <https://flagforge-theta.vercel.app> · projeto Vercel `flagforge`
+(team Hobby) · Postgres no Supabase (São Paulo, Session pooler `aws-1`).
+
+Validação feita em 2026-12-13, contra a URL pública:
+
+| Verificação | Resultado |
+|---|---|
+| `GET /healthz` | `{"status":"ok"}` 200 |
+| `GET /v1/schema` (sem chave) | 200 |
+| `GET /v1/projects/...` sem chave | 401 |
+| regra de segmento `plan=pro` → 100 / `plan=free` → 10 | ok (crú e percent-encoded) |
+| flag criada **antes** do redeploy | continua no banco (persistência real) |
+| variações tipadas (`string`) | `"a"` |
+| SDK TypeScript contra a API pública | `pro=100`, `free=10` |
+
+Dois tropeços que viraram código:
+
+1. **host do pooler**: o projeto está em São Paulo, mas o pooler é
+   `aws-1-sa-east-1` (não `aws-0`). Com o host errado o Supabase responde
+   `tenant/user not found` e o container morre no boot — o sintoma no Vercel é
+   `500 FUNCTION_INVOCATION_FAILED`.
+2. **bug de decodificação da query**: com a API no ar, a regra de segmento era
+   ignorada porque `:` chega como `%3A` e o `parseContext` fazia split
+   manual sem URL-decode. Corrigido no PR #17
+   ([doc](2026-12-13-query-percent-encoding.md)); o teste que faltava (SDK real
+   contra API real) agora existe.
+
 ## Próximos passos
 
-- Criar o projeto no Supabase e importar o repo no Vercel (passos do
-  `docs/deploy.md`); com a URL pública, validar `/healthz` e fechar o FLAG-21.
 - Se o uso crescer: Redis para rate limit global e plano pago para tirar a
   pausa do Supabase.
+- Observabilidade no deploy (FLAG-19/20) e load test (FLAG-22) medem o ambiente
+  real, não só o local.

@@ -1,4 +1,4 @@
-# flagforge
+﻿# flagforge
 
 Feature flags com semântica de avaliação explícita: cada decisão de borda é um teste,
 não uma suposição.
@@ -31,6 +31,16 @@ go run ./cmd/server       # GET /healthz em :8080 (ou $PORT)
 ```
 
 ## Deploy
+
+**No ar:** <https://flagforge-theta.vercel.app> — `GET /healthz` responde
+`{"status":"ok"}`.
+
+`ash
+curl -s https://flagforge-theta.vercel.app/healthz
+curl -s "https://flagforge-theta.vercel.app/v1/projects/demo/flags/pricing-limit/variation?user=alice&segment=plan%3Apro" \
+  -H "Authorization: Bearer <chave>"
+# {"enabled":true,"key":"pricing-limit","variation":100}
+`
 
 Público, sem cartão: **Vercel** (imagem via `Dockerfile.vercel`, preset
 Container) + **Supabase** (Postgres free, Session pooler IPv4). Passo a passo,

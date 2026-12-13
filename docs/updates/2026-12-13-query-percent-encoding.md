@@ -1,9 +1,10 @@
-# Atualização — Segmento ignorado quando a query vem percent-encoded
+﻿# Atualização — Segmento ignorado quando a query vem percent-encoded
 
 - **Card:** FLAG-21 (bug encontrado na validação do deploy público)
 - **Data:** 2026-12-13
 - **Branch:** `fix/segment-query-encoded`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/17
+- **Merge:** 164b3a0 (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto
