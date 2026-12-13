@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
@@ -14,11 +15,93 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrate aplica as migrações embutidas em ordem de nome, de forma idempotente.
+// migrationLockKey serializa a aplicação de migrações entre instâncias
+// (no deploy várias podem iniciar ao mesmo tempo).
+const migrationLockKey = int64(0x666c6167666f7267) // "flagforg"
+
+// Migrate aplica as migrações embutidas que ainda não foram aplicadas.
+//
+// O controle fica em `schema_migrations`: sem ele, todo boot reexecutava o SQL
+// inteiro. No deploy stateless cada container novo emitia DDL, o PostgREST do
+// Supabase tentava recarregar o schema cache e registrava erro de schema exposto
+// (bug FLAG-33) — além de custar tempo de boot.
 func Migrate(db *sql.DB) error {
+	_, err := migrate(db)
+	return err
+}
+
+// migrate aplica o que falta e devolve quantas migrações foram aplicadas agora.
+func migrate(db *sql.DB) (int, error) {
+	ctx := context.Background()
+
+	// Conexão dedicada: advisory lock é de sessão, não de pool.
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("conexão para migração: %w", err)
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_lock($1)`, migrationLockKey); err != nil {
+		return 0, fmt.Errorf("lock de migração: %w", err)
+	}
+	defer func() {
+		_, _ = conn.ExecContext(ctx, `SELECT pg_advisory_unlock($1)`, migrationLockKey)
+	}()
+
+	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		name       TEXT PRIMARY KEY,
+		applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`); err != nil {
+		return 0, fmt.Errorf("criar schema_migrations: %w", err)
+	}
+
+	names, err := migrationFileNames()
+	if err != nil {
+		return 0, err
+	}
+
+	applied := 0
+	for _, name := range names {
+		var done bool
+		if err := conn.QueryRowContext(ctx,
+			`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name = $1)`, name).Scan(&done); err != nil {
+			return applied, fmt.Errorf("consultar migração %s: %w", name, err)
+		}
+		if done {
+			continue
+		}
+
+		raw, err := migrationFS.ReadFile("migrations/" + name)
+		if err != nil {
+			return applied, err
+		}
+
+		tx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			return applied, fmt.Errorf("transação da migração %s: %w", name, err)
+		}
+		if _, err := tx.ExecContext(ctx, string(raw)); err != nil {
+			_ = tx.Rollback()
+			return applied, fmt.Errorf("migração %s: %w", name, err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_migrations (name) VALUES ($1)`, name); err != nil {
+			_ = tx.Rollback()
+			return applied, fmt.Errorf("registrar migração %s: %w", name, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return applied, fmt.Errorf("commit da migração %s: %w", name, err)
+		}
+		applied++
+	}
+	return applied, nil
+}
+
+// migrationFileNames devolve os arquivos embutidos em ordem de nome.
+func migrationFileNames() ([]string, error) {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
@@ -27,16 +110,7 @@ func Migrate(db *sql.DB) error {
 		}
 	}
 	sort.Strings(names)
-	for _, name := range names {
-		raw, err := migrationFS.ReadFile("migrations/" + name)
-		if err != nil {
-			return err
-		}
-		if _, err := db.Exec(string(raw)); err != nil {
-			return fmt.Errorf("migração %s: %w", name, err)
-		}
-	}
-	return nil
+	return names, nil
 }
 
 // PostgresRepo implementa Repo sobre project_flags.
