@@ -21,14 +21,14 @@ func TestRunbookCoversIncidentProcedures(t *testing.T) {
 		"## 2. Rollback",
 		"## 3. Incidente de flag",
 		"## 4. Incidente de disponibilidade",
-		"FLAGFORGE_API_KEYS",        // a variável que o runbook manda editar
-		"FLAGFORGE_DATABASE_URL",    // causa nº 1 de 500 no deploy
-		"aws-1",                     // host do pooler que já causou 500
-		"Promote to Production",     // rollback no Vercel sem build
-		"git switch --detach",       // rollback local no compose
-		`"enabled":false`,           // kill switch por API
-		"GET /v1/audit",             // registro de quem mudou
-		"401",                       // verificação de chave revogada
+		"FLAGFORGE_API_KEYS",     // a variável que o runbook manda editar
+		"FLAGFORGE_DATABASE_URL", // causa nº 1 de 500 no deploy
+		"aws-1",                  // host do pooler que já causou 500
+		"Promote to Production",  // rollback no Vercel sem build
+		"git switch --detach",    // rollback local no compose
+		`"enabled":false`,        // kill switch por API
+		"GET /v1/audit",          // registro de quem mudou
+		"401",                    // verificação de chave revogada
 	} {
 		if !strings.Contains(doc, want) {
 			t.Fatalf("runbook não cobre %q", want)
