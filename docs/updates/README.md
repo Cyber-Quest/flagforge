@@ -38,3 +38,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-13 | [Linha de base: custo de mudar comportamento](2026-12-13-linha-de-base.md) | FLAG-26 | [#24](https://github.com/Cyber-Quest/flagforge/pull/24) |
 | 2026-12-13 | [SDK Go com contexto público](2026-12-13-sdk-context-publico.md) | FLAG-32 (bug) | [#26](https://github.com/Cyber-Quest/flagforge/pull/26) |
 | 2026-12-13 | [Migrações aplicadas uma vez](2026-12-13-migracoes-uma-vez.md) | FLAG-33 (bug) | — |
+| 2026-12-13 | [Documentação pública: Swagger UI em /docs](2026-12-13-docs-publicas-swagger.md) | FLAG-34 | — |

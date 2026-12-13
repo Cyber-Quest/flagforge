@@ -162,8 +162,16 @@ func (s *Server) handleCore(ctx context.Context, method, path, authorization, bo
 // passa por autenticação (as métricas são agregadas; nenhum dado de flag vaza).
 func (s *Server) Handler() http.Handler {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isMetricsPath(r.URL.RequestURI()) {
+		// Rotas de documentação e scrape são públicas e ficam fora do pipeline.
+		switch {
+		case isMetricsPath(r.URL.RequestURI()):
 			s.metrics.handler.ServeHTTP(w, r)
+			return
+		case isDocsPath(r.URL.RequestURI()):
+			s.serveDocs(w, r)
+			return
+		case isOpenAPIPath(r.URL.RequestURI()):
+			s.serveOpenAPI(w, r)
 			return
 		}
 		var b strings.Builder
