@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -455,23 +456,21 @@ func (s *Server) invalidate(project string) {
 
 func parseContext(query string) engine.Context {
 	ctx := engine.Context{Segments: map[string]string{}}
-	for _, kv := range strings.Split(query, "&") {
-		if kv == "" {
-			continue
-		}
-		parts := strings.SplitN(kv, "=", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		switch parts[0] {
-		case "user":
-			ctx.UserID = parts[1]
-		case "segment":
-			// segment=plan:pro,region:BR
-			for _, seg := range strings.Split(parts[1], ",") {
-				if i := strings.IndexByte(seg, ':'); i > 0 {
-					ctx.Segments[seg[:i]] = seg[i+1:]
-				}
+
+	// ParseQuery decodifica percent-encoding ("plan%3Apro" -> "plan:pro").
+	// Não dá para fazer split manual: o SDK monta a URL com url.Values.Encode,
+	// que codifica ":" como "%3A", e proxies de borda re-codificam reservados.
+	// Sem decodificar, a regra de segmento seria descartada em silêncio.
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return ctx
+	}
+	ctx.UserID = values.Get("user")
+	// segment=plan:pro,region:BR — múltiplos pares e múltiplos parâmetros.
+	for _, raw := range values["segment"] {
+		for _, seg := range strings.Split(raw, ",") {
+			if i := strings.IndexByte(seg, ':'); i > 0 {
+				ctx.Segments[seg[:i]] = seg[i+1:]
 			}
 		}
 	}
