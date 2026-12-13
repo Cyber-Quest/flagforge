@@ -30,13 +30,24 @@ go test -bench=. -benchmem ./internal/engine
 go run ./cmd/server       # GET /healthz em :8080 (ou $PORT)
 ```
 
+## Deploy
+
+Público, sem cartão: **Vercel** (imagem via `Dockerfile.vercel`, preset
+Container) + **Supabase** (Postgres free, Session pooler IPv4). Passo a passo,
+variáveis de ambiente e limitações em [`docs/deploy.md`](docs/deploy.md).
+
+O CI tem um job `image` que constrói essa imagem, sobe o container e exige
+`/healthz` = 200 em cada PR.
+
 ## Estrutura
 
 ```
 cmd/server/          # ponto de entrada HTTP
 internal/engine/     # avaliador de flags (domínio)
-.github/workflows/   # CI mínimo: vet, build, test -race
+sdk/go, sdk/ts/      # clientes com fallback de snapshot
+.github/workflows/   # CI: vet, build, test -race, OpenAPI, SDK TS, imagem de deploy
 docs/updates/        # uma doc por atualização, com diagrama Mermaid
+docs/deploy.md       # deploy público (Vercel + Supabase)
 ```
 
 ## Fluxo de trabalho

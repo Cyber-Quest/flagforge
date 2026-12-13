@@ -1,4 +1,4 @@
-﻿# Updates
+# Updates
 
 Uma doc por atualização relevante. Serve para manter contexto entre sessões: quem
 retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais números.
@@ -23,9 +23,10 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [Autenticação por API key](2026-12-12-api-key.md) | FLAG-8 | [#6](https://github.com/Cyber-Quest/flagforge/pull/6) |
 | 2026-12-12 | [Trilha de auditoria](2026-12-12-trilha-de-auditoria.md) | FLAG-9 | [#7](https://github.com/Cyber-Quest/flagforge/pull/7) |
 | 2026-12-12 | [Rate limit por API key](2026-12-12-rate-limit.md) | FLAG-10 | [#8](https://github.com/Cyber-Quest/flagforge/pull/8) |
-| 2026-12-12 | [OpenAPI 3.1 validado no CI](2026-12-12-openapi.md) | FLAG-11 | — |
+| 2026-12-12 | [OpenAPI 3.1 validado no CI](2026-12-12-openapi.md) | FLAG-11 | [#9](https://github.com/Cyber-Quest/flagforge/pull/9) |
 | 2026-12-12 | [Repositório Postgres](2026-12-12-repositorio-postgres.md) | FLAG-13 | [#10](https://github.com/Cyber-Quest/flagforge/pull/10) |
 | 2026-12-12 | [Cache local e revision](2026-12-12-cache-revision.md) | FLAG-14 | [#11](https://github.com/Cyber-Quest/flagforge/pull/11) |
 | 2026-12-12 | [Compose com Postgres e seed](2026-12-12-compose-seed.md) | FLAG-15 | [#12](https://github.com/Cyber-Quest/flagforge/pull/12) |
 | 2026-12-12 | [SDK Go](2026-12-12-sdk-go.md) | FLAG-16 | [#13](https://github.com/Cyber-Quest/flagforge/pull/13) |
-| 2026-12-12 | [SDK TypeScript](2026-12-12-sdk-ts.md) | FLAG-17 | — |
+| 2026-12-12 | [SDK TypeScript](2026-12-12-sdk-ts.md) | FLAG-17 | [#14](https://github.com/Cyber-Quest/flagforge/pull/14) |
+| 2026-12-13 | [Deploy público (Vercel + Supabase)](2026-12-13-deploy-vercel.md) | FLAG-21 | — |

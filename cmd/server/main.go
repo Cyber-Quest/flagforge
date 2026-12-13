@@ -51,6 +51,13 @@ func main() {
 			fmt.Fprintf(os.Stderr, "flagforge: abrir banco: %v\n", err)
 			os.Exit(1)
 		}
+		// Em deploy (Vercel + Supabase) o banco é alcançado por um pooler, que
+		// tem limite de conexões e não gosta de pool ilimitado: cada instância
+		// da API seguraria conexões demais. Num servidor long-running (compose)
+		// o mesmo limite é folgado.
+		db.SetMaxOpenConns(dbMaxConns())
+		db.SetMaxIdleConns(2)
+		db.SetConnMaxLifetime(30 * time.Minute)
 		if err := httpapi.Migrate(db); err != nil {
 			fmt.Fprintf(os.Stderr, "flagforge: migração: %v\n", err)
 			os.Exit(1)

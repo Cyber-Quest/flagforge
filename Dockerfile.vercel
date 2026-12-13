@@ -1,0 +1,35 @@
+# Deploy público no Vercel (preset Container).
+#
+# Por que um Dockerfile separado: o Vercel detecta o preset Go pelo go.mod na
+# raiz. Um `Dockerfile.vercel` tem precedência sobre a detecção automática e
+# força o preset Container, que constrói esta imagem e roteia todo o tráfego
+# para ela (docs/functions/runtimes/container).
+#
+# O router do Vercel aponta para a env `PORT` do projeto (padrão 80). A imagem
+# roda como nonroot, então 80 não pode ser aberta: defina PORT=8080 no projeto.
+# O ENV abaixo só vale como default para `docker run` local.
+#
+# Diferença em relação ao Dockerfile do compose: aqui só o servidor. O /healthz
+# é uma rota HTTP do próprio servidor, não precisa do binário de healthcheck.
+#
+# A imagem precisa ser stateless: cache e rate limit vivem no processo e são
+# por instância no Vercel. Dados duráveis ficam no Postgres (Supabase).
+
+FROM golang:1.25-alpine AS build
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/flagforge ./cmd/server
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+ENV PORT=8080
+COPY --from=build /out/flagforge /usr/local/bin/flagforge
+
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/flagforge"]
