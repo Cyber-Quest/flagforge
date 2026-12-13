@@ -56,8 +56,10 @@ cmd/server/          # ponto de entrada HTTP
 internal/engine/     # avaliador de flags (domínio)
 sdk/go, sdk/ts/      # clientes com fallback de snapshot
 .github/workflows/   # CI: vet, build, test -race, OpenAPI, SDK TS, imagem de deploy
+deploy/observability/ # Prometheus + Grafana provisionados (FLAG-19)
 docs/updates/        # uma doc por atualização, com diagrama Mermaid
 docs/deploy.md       # deploy público (Vercel + Supabase)
+docs/observability.md # métricas, dashboard e como subir a stack
 ```
 
 ## Fluxo de trabalho
