@@ -1,9 +1,10 @@
-# Atualização — Linha de base: quanto custa mudar comportamento hoje
+﻿# Atualização — Linha de base: quanto custa mudar comportamento hoje
 
 - **Card:** FLAG-26 — E5.2 — Medir a linha de base (tempo de rollback, flags em código)
 - **Data:** 2026-12-13
 - **Branch:** `feat/flag-26-linha-de-base`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/24
+- **Merge:** 22be728 (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto
