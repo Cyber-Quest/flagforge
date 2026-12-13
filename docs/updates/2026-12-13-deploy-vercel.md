@@ -1,9 +1,10 @@
-# Atualização — Deploy público: Vercel (container) + Supabase (Postgres)
+﻿# Atualização — Deploy público: Vercel (container) + Supabase (Postgres)
 
 - **Card:** FLAG-21 — E4.3 — Deploy público com healthcheck
 - **Data:** 2026-12-13
 - **Branch:** `feat/flag-21-deploy-vercel`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/15
+- **Merge:** ccb8df4 (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto

@@ -1,4 +1,4 @@
-# Updates
+﻿# Updates
 
 Uma doc por atualização relevante. Serve para manter contexto entre sessões: quem
 retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais números.
@@ -29,4 +29,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-12 | [Compose com Postgres e seed](2026-12-12-compose-seed.md) | FLAG-15 | [#12](https://github.com/Cyber-Quest/flagforge/pull/12) |
 | 2026-12-12 | [SDK Go](2026-12-12-sdk-go.md) | FLAG-16 | [#13](https://github.com/Cyber-Quest/flagforge/pull/13) |
 | 2026-12-12 | [SDK TypeScript](2026-12-12-sdk-ts.md) | FLAG-17 | [#14](https://github.com/Cyber-Quest/flagforge/pull/14) |
-| 2026-12-13 | [Deploy público (Vercel + Supabase)](2026-12-13-deploy-vercel.md) | FLAG-21 | — |
+| 2026-12-13 | [Deploy público (Vercel + Supabase)](2026-12-13-deploy-vercel.md) | FLAG-21 | [#15](https://github.com/Cyber-Quest/flagforge/pull/15) |
