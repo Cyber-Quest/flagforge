@@ -1,4 +1,4 @@
-openapi: 3.1.0
+﻿openapi: 3.1.0
 
 info:
   title: flagforge
@@ -10,12 +10,25 @@ info:
     Serviço de feature flags com semântica de avaliação explícita.
 
     Autenticação: `Authorization: Bearer <API key>` em todas as rotas, exceto
-    `/healthz` e `/v1/schema`. Escopos: `read` (GET) e `write` (escritas);
-    a chave `*` libera tudo. O limite de requisições é por API key (token bucket).
+    `/healthz`, `/v1/schema`, `/metrics`, `/docs` e `/openapi.yaml`. Escopos:
+    `read` (GET) e `write` (escritas); a chave `*` libera tudo. O limite de
+    requisições é por API key (token bucket).
+
+    Documentação interativa: **/docs** (Swagger UI) · spec cru: **/openapi.yaml**
+
+    Deploy público (demo): https://flagforge-theta.vercel.app
+
+    Servidores: o deploy público e a própria origem (`/`) — o Swagger UI em
+    `/docs` testa contra quem o serviu, então a demo e o local funcionam sem
+    trocar a configuração.
 
 servers:
-  - url: https://api.flagforge.dev
-    description: Produção (o deploy real entra no FLAG-21)
+  - url: https://flagforge-theta.vercel.app
+    description: Deploy público (demo)
+  - url: /
+    description: Mesma origem que serviu o Swagger UI (local ou preview)
+
+
 
 security:
   - ApiKeyAuth: []
@@ -99,6 +112,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Flag'
+              examples:
+                criada:
+                  summary: Bool com rollout parcial
+                  value:
+                    project: web
+                    key: checkout-v2
+                    enabled: true
+                    rollout: 50
+                    kind: bool
+                    default: false
+                    version: 1
         '400':
           $ref: '#/components/responses/BadJSON'
         '401':
@@ -132,6 +156,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Flag'
+              examples:
+                comSegmento:
+                  summary: Número com regra de segmento
+                  value:
+                    project: web
+                    key: pricing-limit
+                    enabled: true
+                    rollout: 100
+                    kind: number
+                    default: 10
+                    segments:
+                      - match:
+                          plan: pro
+                        enabled: true
+                        value: 100
+                    version: 2
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -153,6 +193,26 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FlagPatch'
+            examples:
+              desligar:
+                summary: Kill switch (o request mais comum em incidente)
+                value:
+                  ifVersion: 1
+                  enabled: false
+              rollout:
+                summary: Aumentar o rollout para 100%
+                value:
+                  ifVersion: 3
+                  rollout: 100
+              regraSegmento:
+                summary: Valor diferente para o plano pro
+                value:
+                  ifVersion: 5
+                  segments:
+                    - match:
+                        plan: pro
+                      enabled: true
+                      value: 100
       responses:
         '200':
           description: Flag atualizada (versão +1)
@@ -160,6 +220,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Flag'
+              examples:
+                atualizada:
+                  value:
+                    project: web
+                    key: checkout-v2
+                    enabled: false
+                    rollout: 50
+                    kind: bool
+                    default: false
+                    version: 2
+                    updatedBy: admin
         '400':
           $ref: '#/components/responses/BadJSON'
         '401':
@@ -197,6 +268,7 @@ paths:
           in: query
           schema:
             type: string
+            example: alice
           description: Identificador do usuário (chave do bucket de rollout)
         - name: segment
           in: query
@@ -223,6 +295,25 @@ paths:
                       - type: boolean
                       - type: string
                       - type: number
+              examples:
+                segmentoPro:
+                  summary: Regra plan=pro vence o default 10
+                  value:
+                    key: pricing-limit
+                    enabled: true
+                    variation: 100
+                booleana:
+                  summary: Bool ligada para 50% dos usuários
+                  value:
+                    key: checkout-v2
+                    enabled: true
+                    variation: true
+                string:
+                  summary: Variação de texto
+                  value:
+                    key: banner-cta
+                    enabled: true
+                    variation: azul
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -265,6 +356,19 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/AuditEntry'
+              examples:
+                trilha:
+                  value:
+                    entries:
+                      - at: '2026-12-13T14:20:00Z'
+                        actor: admin
+                        action: update
+                        project: web
+                        key: checkout-v2
+                        from:
+                          enabled: true
+                        to:
+                          enabled: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

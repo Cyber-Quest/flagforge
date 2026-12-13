@@ -171,7 +171,10 @@ só então ligue. O primeiro teste é a avaliação, não o comportamento.
 Autenticação: `Authorization: Bearer <chave>`, com keyring no formato
 `label:escopos:chave;outra:read:chave2` (escopos: `read`, `write`, `*`).
 
-Contrato completo em [`docs/openapi.yaml`](docs/openapi.yaml).
+**Documentação interativa:** <https://flagforge-theta.vercel.app/docs> (Swagger UI
+com exemplos de request e "Try it out") · spec cru:
+<https://flagforge-theta.vercel.app/openapi.yaml> · fonte em
+[`docs/openapi.yaml`](docs/openapi.yaml).
 
 ## Rodar localmente
 
