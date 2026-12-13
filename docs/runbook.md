@@ -181,6 +181,7 @@ devia. **A mitigação é a flag, não o deploy.**
 | `/healthz` 500 `FUNCTION_INVOCATION_FAILED` | container morreu no boot | Vercel → Logs: linha `flagforge: …` diz o motivo (env var ou `migração:`) |
 | `tenant/user … not found` no log | `FLAGFORGE_DATABASE_URL` com host/região errados (pooler `aws-1`, não `aws-0`) | copiar a string do **Session pooler** de novo e redeploy |
 | Supabase pausado (7 dias ocioso) | dashboard do Supabase mostra "Paused" | botão **Restore** |
+| Log 3F000 schema "pg_pgrst_no_exposed_schemas" does not exist no Supabase | PostgREST tentando recarregar schema com a Data API desligada | não afeta o serviço; desligar a Data API em Settings → API (o flagforge usa pgx direto) |
 | 429 em massa | rate limit por instância | subir `FLAGFORGE_BURST`/`FLAGFORGE_RATE` (é por instância no Vercel) |
 
 ## 4. Incidente de disponibilidade (API fora)
