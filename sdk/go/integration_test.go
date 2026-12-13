@@ -43,7 +43,7 @@ func TestSDKSegmentsAgainstRealServer(t *testing.T) {
 	c := New(Config{BaseURL: srv.URL, Project: "p1", APIKey: "sk_test_0123456789abcdef"})
 	ctx := context.Background()
 
-	pro, err := c.Number(ctx, "pricing-limit", engine.Context{
+	pro, err := c.Number(ctx, "pricing-limit", Context{
 		UserID:   "alice",
 		Segments: map[string]string{"plan": "pro"},
 	})
@@ -54,7 +54,7 @@ func TestSDKSegmentsAgainstRealServer(t *testing.T) {
 		t.Fatalf("plan=pro = %v, quer 100 (a regra de segmento precisa vencer o default)", pro)
 	}
 
-	free, err := c.Number(ctx, "pricing-limit", engine.Context{
+	free, err := c.Number(ctx, "pricing-limit", Context{
 		UserID:   "alice",
 		Segments: map[string]string{"plan": "free"},
 	})

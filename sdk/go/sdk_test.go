@@ -7,8 +7,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/Cyber-Quest/flagforge/internal/engine"
 )
 
 // O SDK precisa continuar respondendo com o último snapshot quando o servidor
@@ -36,14 +34,14 @@ func TestSDKFallsBackToLastSnapshot(t *testing.T) {
 	c := New(Config{BaseURL: srv.URL, Project: "p1", APIKey: "k", PollInterval: time.Millisecond})
 	ctx := context.Background()
 
-	got, err := c.Bool(ctx, "checkout", engine.Context{UserID: "u-1"})
+	got, err := c.Bool(ctx, "checkout", Context{UserID: "u-1"})
 	if err != nil || !got {
 		t.Fatalf("primeira avaliação: %v %v", got, err)
 	}
 
 	// Servidor cai: o SDK usa o último snapshot.
 	up.Store(false)
-	got, err = c.Bool(ctx, "checkout", engine.Context{UserID: "u-1"})
+	got, err = c.Bool(ctx, "checkout", Context{UserID: "u-1"})
 	if err != nil {
 		t.Fatalf("deveria usar o snapshot, veio erro: %v", err)
 	}
@@ -60,7 +58,7 @@ func TestSDKErrorsWhenNothingCached(t *testing.T) {
 	defer srv.Close()
 
 	c := New(Config{BaseURL: srv.URL, Project: "p1", APIKey: "k"})
-	if _, err := c.Bool(context.Background(), "checkout", engine.Context{UserID: "u"}); err == nil {
+	if _, err := c.Bool(context.Background(), "checkout", Context{UserID: "u"}); err == nil {
 		t.Fatalf("sem snapshot deveria devolver erro")
 	}
 }
@@ -90,7 +88,7 @@ func TestSDKPollingReloadsOnRevisionChange(t *testing.T) {
 	defer c.Stop()
 
 	// aquecimento
-	if _, err := c.Bool(ctx, "checkout", engine.Context{UserID: "u"}); err != nil {
+	if _, err := c.Bool(ctx, "checkout", Context{UserID: "u"}); err != nil {
 		t.Fatalf("aquecimento: %v", err)
 	}
 	before := variationCalls.Load()
@@ -103,7 +101,7 @@ func TestSDKPollingReloadsOnRevisionChange(t *testing.T) {
 	rev.Store("r2")
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := c.Bool(ctx, "checkout", engine.Context{UserID: "u"}); err != nil {
+		if _, err := c.Bool(ctx, "checkout", Context{UserID: "u"}); err != nil {
 			t.Fatalf("após revision nova: %v", err)
 		}
 		if c.LastRevision() == "r2" {
@@ -132,14 +130,14 @@ func TestSDKDecidesVariationFromSnapshot(t *testing.T) {
 
 	c := New(Config{BaseURL: srv.URL, Project: "p1", APIKey: "k"})
 	ctx := context.Background()
-	v, err := c.String(ctx, "cor", engine.Context{UserID: "u"})
+	v, err := c.String(ctx, "cor", Context{UserID: "u"})
 	if err != nil {
 		t.Fatalf("string: %v", err)
 	}
 	if v != "azul" {
 		t.Fatalf("variação = %q, quer azul", v)
 	}
-	n, err := c.Number(ctx, "preco", engine.Context{UserID: "u"})
+	n, err := c.Number(ctx, "preco", Context{UserID: "u"})
 	if err != nil {
 		t.Fatalf("number: %v", err)
 	}
