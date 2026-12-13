@@ -1,9 +1,10 @@
-# Atualização — SDK Go com contexto público (bug FLAG-32)
+﻿# Atualização — SDK Go com contexto público (bug FLAG-32)
 
 - **Card:** FLAG-32 — BUG — SDK Go inutilizável fora do módulo
 - **Data:** 2026-12-13
 - **Branch:** `fix/flag-32-sdk-context-publico`
-- **PR:** (preencher ao abrir)
+- **PR:** https://github.com/Cyber-Quest/flagforge/pull/26
+- **Merge:** b30008d (squash em 2026-12-13)
 - **Autor:** Wesley Campana
 
 ## Contexto
