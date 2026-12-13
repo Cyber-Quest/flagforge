@@ -16,6 +16,7 @@ import (
 
 	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/httpapi"
+	"github.com/Cyber-Quest/flagforge/internal/telemetry"
 )
 
 func main() {
@@ -76,6 +77,21 @@ func main() {
 			WithRateLimit(rateLimit()).
 			WithCache(httpapi.NewCacheFor(repo, cacheTTL))
 	}
+
+	// Tracing OTLP (FLAG-20). Desligado quando FLAGFORGE_OTEL_ENDPOINT não existe.
+	tp, shutdownTracing, err := telemetry.Setup(context.Background())
+	if err != nil {
+		log.Printf("flagforge: tracing: %v", err)
+	}
+	if tp != nil {
+		srv = srv.WithTracerProvider(tp)
+		log.Println("flagforge: tracing OTLP ligado")
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdownTracing(ctx)
+	}()
 
 	server := &http.Server{
 		Addr:              ":" + addr,

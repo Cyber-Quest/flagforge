@@ -1,4 +1,4 @@
-# Observabilidade (FLAG-19)
+﻿# Observabilidade (FLAG-19)
 
 A API expõe métricas Prometheus em `GET /metrics` e o compose sobe Prometheus +
 Grafana com datasource e dashboard provisionados — sem clique manual.
@@ -9,6 +9,7 @@ flowchart LR
   API -->|/metrics 5s| P[Prometheus :9090]
   P --> G[Grafana :3001]
   G --> D[Dashboard flagforge]
+  API -->|OTLP 4318| J[Jaeger :16686]
   DB[(Postgres)] --- API
 ```
 
@@ -76,6 +77,36 @@ Rajada de ~360 requests em 10 s (~250 avaliações de flag, 50 leituras de flag,
 
 O Grafana (dashboard provisionado) respondeu à mesma query via datasource:
 `sum(increase(flagforge_http_requests_total[5m]))` → **329,7**.
+
+## Tracing (FLAG-20)
+
+Spans OTLP/HTTP com propagação **W3C** (`traceparent`). Desligado por padrão.
+
+```bash
+FLAGFORGE_OTEL_ENDPOINT=http://jaeger:4318 docker compose -p ff --profile obs up -d --build
+# Jaeger: http://localhost:16686
+```
+
+| Variável | Efeito |
+|---|---|
+| `FLAGFORGE_OTEL_ENDPOINT` | endpoint OTLP/HTTP (ex.: `http://jaeger:4318`); vazio = desligado |
+| `FLAGFORGE_OTEL_SAMPLE` | razão de amostragem 0..1 (default 1) |
+
+Spans: `flagforge.http` (servidor, via `otelhttp`) → `flagforge.evaluate`
+(atributos `project`, `flag`, `enabled`, `variation`) ou `flagforge.write`
+(`operation`, `project`, `flag`, `http.status_code`).
+
+O `trace_id` do span exportado é o do header `traceparent` do cliente — é assim
+que se correlaciona uma avaliação lenta com a requisição de origem.
+
+Cliente de teste:
+
+```bash
+curl -s localhost:8080/v1/projects/seed/flags/pricing-limit/variation?user=alice \
+  -H "Authorization: Bearer sk_dev_admin_0123456789abcdef" \
+  -H "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+# Jaeger → http://localhost:16686/trace/4bf92f3577b34da6a3ce929d0e0e4736
+```
 
 ## Decisões
 
