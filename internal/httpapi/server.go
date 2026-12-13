@@ -6,6 +6,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -16,6 +17,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Cyber-Quest/flagforge/internal/auth"
 	"github.com/Cyber-Quest/flagforge/internal/cache"
@@ -53,6 +58,8 @@ type Server struct {
 	limit   *ratelimit.Bucket
 	cache   *cache.Cache
 	metrics *metricsSet
+	tp      *sdktrace.TracerProvider
+	tracer  trace.Tracer
 	mu      sync.Mutex
 }
 
@@ -105,8 +112,13 @@ func (s *Server) HandleAuth(method, path, authorization, body string) (int, stri
 // que observa métricas: toda requisição, inclusive as recusadas (401/403/429),
 // passa por aqui.
 func (s *Server) handleFull(method, path, authorization, body string) (int, string, map[string]string) {
+	return s.handleObserved(context.Background(), method, path, authorization, body)
+}
+
+// handleObserved mede métricas e chamadas sem contexto (testes/CLI).
+func (s *Server) handleObserved(ctx context.Context, method, path, authorization, body string) (int, string, map[string]string) {
 	start := time.Now()
-	status, resp, headers := s.handleCore(method, path, authorization, body)
+	status, resp, headers := s.handleCore(ctx, method, path, authorization, body)
 	route := routeLabel(path)
 	if route != "metrics" {
 		s.metrics.observeRequest(method, route, status, time.Since(start))
@@ -115,7 +127,7 @@ func (s *Server) handleFull(method, path, authorization, body string) (int, stri
 }
 
 // handleCore é o pipeline em si (auth, limite de taxa, roteamento).
-func (s *Server) handleCore(method, path, authorization, body string) (int, string, map[string]string) {
+func (s *Server) handleCore(ctx context.Context, method, path, authorization, body string) (int, string, map[string]string) {
 	headers := map[string]string{}
 	actor := "anonymous"
 	if s.auth != nil && !publicPath(path) {
@@ -140,7 +152,7 @@ func (s *Server) handleCore(method, path, authorization, body string) (int, stri
 			headers["X-RateLimit-Remaining"] = strconv.Itoa(remaining)
 		}
 	}
-	status, resp := s.handleAs(method, path, body, actor)
+	status, resp := s.handleAs(ctx, method, path, body, actor)
 	return status, resp, headers
 }
 
@@ -149,7 +161,7 @@ func (s *Server) handleCore(method, path, authorization, body string) (int, stri
 // /metrics é atendido antes do pipeline: é rota de scrape do Prometheus e não
 // passa por autenticação (as métricas são agregadas; nenhum dado de flag vaza).
 func (s *Server) Handler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isMetricsPath(r.URL.RequestURI()) {
 			s.metrics.handler.ServeHTTP(w, r)
 			return
@@ -163,7 +175,7 @@ func (s *Server) Handler() http.Handler {
 				break
 			}
 		}
-		status, resp, headers := s.handleFull(r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b.String())
+		status, resp, headers := s.handleObserved(r.Context(), r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b.String())
 		w.Header().Set("Content-Type", "application/json")
 		for k, v := range headers {
 			w.Header().Set(k, v)
@@ -171,16 +183,22 @@ func (s *Server) Handler() http.Handler {
 		w.WriteHeader(status)
 		fmt.Fprint(w, resp)
 	})
+	if s.tp == nil {
+		return inner
+	}
+	// otelhttp cria o span servidor, extrai o `traceparent` W3C do header e
+	// injeta o contexto na request — é o pai dos spans flagforge.evaluate/write.
+	return otelhttp.NewHandler(inner, "flagforge.http")
 }
 
 // Handle é a porta única de entrada: o servidor HTTP real e os testes usam a mesma.
 func (s *Server) Handle(method, path, body string) (int, string) {
-	status, resp, _ := s.handleFull(method, path, "", body)
+	status, resp, _ := s.handleObserved(context.Background(), method, path, "", body)
 	return status, resp
 }
 
 // handleAs é Handle com o ator que a auditoria vai registrar.
-func (s *Server) handleAs(method, path, body, actor string) (int, string) {
+func (s *Server) handleAs(ctx context.Context, method, path, body, actor string) (int, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -222,13 +240,17 @@ func (s *Server) handleAs(method, path, body, actor string) (int, string) {
 
 	switch {
 	case len(parts) == 4 && method == "POST":
-		return s.createAs(project, body, actor)
+		return s.tracedWrite(ctx, "create", project, func() (int, string) {
+			return s.createAs(project, body, actor)
+		})
 	case len(parts) == 5 && method == "GET":
 		return s.get(project, parts[4])
 	case len(parts) == 5 && method == "PATCH":
-		return s.patchAs(project, parts[4], body, actor)
+		return s.tracedWrite(ctx, "patch", project, func() (int, string) {
+			return s.patchAs(project, parts[4], body, actor)
+		})
 	case len(parts) == 6 && parts[5] == "variation" && method == "GET":
-		return s.variation(project, parts[4], query)
+		return s.tracedVariation(ctx, project, parts[4], query)
 	}
 	return 405, errorJSON("método não permitido")
 }

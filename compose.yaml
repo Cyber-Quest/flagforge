@@ -1,4 +1,4 @@
-name: flagforge
+﻿name: flagforge
 
 # Um comando sobe tudo:
 #   docker compose up --build
@@ -43,6 +43,9 @@ services:
       FLAGFORGE_RATE: "60"
       FLAGFORGE_BURST: "120"
       FLAGFORGE_CACHE_TTL: "30s"
+      # Vazio = tracing desligado. Com jaeger no profile obs:
+      #   FLAGFORGE_OTEL_ENDPOINT=http://jaeger:4318 docker compose --profile obs up
+      FLAGFORGE_OTEL_ENDPOINT: "${FLAGFORGE_OTEL_ENDPOINT:-}"
     ports:
       - "8080:8080"
     networks:
@@ -88,6 +91,18 @@ services:
       - flagforge
     depends_on:
       - api
+
+  # Coletor de traces (FLAG-20): OTLP/HTTP em 4318, UI em 16686.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: ["obs"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    networks:
+      - flagforge
 
   grafana:
     image: grafana/grafana:11.2.0
