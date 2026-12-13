@@ -23,3 +23,10 @@ func envInt(name string, def int) int {
 	}
 	return def
 }
+
+// dbMaxConns lê FLAGFORGE_DB_MAX_CONNS (default 5). O default baixo existe
+// porque no deploy (Vercel + Supabase Session pooler) cada instância abre seu
+// próprio pool e o pooler tem limite de conexões; localmente 5 também atende.
+func dbMaxConns() int {
+	return envInt("FLAGFORGE_DB_MAX_CONNS", 5)
+}

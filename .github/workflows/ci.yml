@@ -80,3 +80,31 @@ jobs:
 
       - name: testar SDK TypeScript (node:test, sem dependências)
         run: npm test
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: build da imagem de deploy (Dockerfile.vercel)
+        run: docker build -f Dockerfile.vercel -t flagforge:ci .
+
+      - name: o container sobe e responde /healthz (o DoD do FLAG-21)
+        run: |
+          docker run -d --name ff-ci -p 8080:8080 \
+            -e FLAGFORGE_API_KEYS=admin:*:sk_ci_0123456789abcdef \
+            flagforge:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz | grep -q '"status":"ok"'; then
+              echo "healthz respondeu 200"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "container não respondeu em 30s"
+          docker logs ff-ci
+          exit 1
+
+      - name: limpar container
+        if: always()
+        run: docker rm -f ff-ci || true
