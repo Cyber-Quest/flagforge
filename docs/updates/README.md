@@ -34,3 +34,4 @@ retomar o trabalho lê o índice e entende o que foi feito, por quê e com quais
 | 2026-12-13 | [Métricas Prometheus e dashboard](2026-12-13-metricas-prometheus.md) | FLAG-19 | — |
 | 2026-12-13 | [OpenTelemetry com propagação W3C](2026-12-13-opentelemetry.md) | FLAG-20 | — |
 | 2026-12-13 | [Runbook de operação](2026-12-13-runbook.md) | FLAG-23 | — |
+| 2026-12-13 | [Load test k6 com 200 rps](2026-12-13-loadtest-k6.md) | FLAG-22 | — |

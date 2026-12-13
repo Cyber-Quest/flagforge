@@ -22,6 +22,23 @@ container `golang:1.27`, Intel i3-9350KF):
 `TestEvaluateZeroAlloc` trava o orçamento: qualquer alocação no caminho quente
 reprova a suíte.
 
+## Carga (k6)
+
+Medido com [`loadtest/k6.js`](loadtest/k6.js): **200 rps** constantes por 30 s no
+caminho de avaliação, com regra de segmento. Números reais, não estimativa —
+k6, API e Postgres na mesma máquina (Intel i3-9350KF, 4 vCPU, Docker Desktop):
+
+| Métrica | Valor |
+|---|---|
+| Taxa | **200 rps** (6.002 requisições em 30 s) |
+| p50 | 354 µs |
+| p95 | 577 µs |
+| p99 | 1,16 ms |
+| falhas | **0%** |
+
+Thresholds no próprio script (`p95 < 100 ms`, `p99 < 200 ms`, falha < 1%). Como
+reproduzir em [`loadtest/README.md`](loadtest/README.md).
+
 ## Uso
 
 ```bash
