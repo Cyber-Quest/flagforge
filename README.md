@@ -78,6 +78,7 @@ docs/updates/        # uma doc por atualização, com diagrama Mermaid
 docs/deploy.md       # deploy público (Vercel + Supabase)
 docs/observability.md # métricas, dashboard e como subir a stack
 docs/runbook.md      # rotação de chave, rollback e incidente de flag
+docs/e5/             # linha de base, kit de design partner, plano de migração e template do case
 ```
 
 ## Fluxo de trabalho
